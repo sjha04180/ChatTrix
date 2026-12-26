@@ -1,8 +1,16 @@
+import "dotenv/config";
 import express from 'express';
-import "dotenv/config"
+import { clerkMiddleware } from '@clerk/express';
 import { connectDB } from './lib/db.js';
+import cors from 'cors'
 const app = express()
+
 const port = process.env.PORT
+const FRONTEND_URL = process.env.FRONTEND_URL;
+
+app.use(express.json())
+app.use(cors({ origin: FRONTEND_URL, credentials: true }))
+app.use(clerkMiddleware());
 
 app.get('/', (req, res) => {
   res.send('Hello World!')
