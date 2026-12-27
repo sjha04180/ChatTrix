@@ -1,19 +1,25 @@
 import mongoose from "mongoose";
 
+let cached = globalThis.__mongooseCache;
+if (!cached) {
+  cached = globalThis.__mongooseCache = { conn: null, promise: null };
+}
+
 export async function connectDB() {
-  try {
-    const mongoUri = process.env.MONOGO_URI;
+  if (cached.conn) return cached.conn;
 
-    if (!mongoUri) {
-      throw new Error("MONGO_URI is required");
-    }
-
-    const conn = await mongoose.connect(mongoUri);
-
-    console.log("MongoDB connected", conn.connection.host);
-  } catch (error) {
-    console.error("MongoDB connection error:", error.message);
-    process.exit(1);
-    // 1 means failed, 0 means success
+  const mongoUri = process.env.MONGO_URI;
+  if (!mongoUri) {
+    throw new Error("MONGO_URI is required");
   }
+
+  if (!cached.promise) {
+    cached.promise = mongoose.connect(mongoUri).catch((err) => {
+      cached.promise = null;
+      throw err;
+    });
+  }
+
+  cached.conn = await cached.promise;
+  return cached.conn;
 }

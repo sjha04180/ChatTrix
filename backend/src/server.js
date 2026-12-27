@@ -1,44 +1,40 @@
 import "dotenv/config";
-import express from 'express';
-import { clerkMiddleware } from '@clerk/express';
-import { connectDB } from './lib/db.js';
-import cors from 'cors'
+import express from "express";
+import cors from "cors";
+import { clerkMiddleware } from "@clerk/express";
+import { connectDB } from "./lib/db.js";
 
-import fs from "fs";
-import path from "path";
-
-const app = express()
-
-const port = process.env.PORT
+const app = express();
+const port = process.env.PORT || 3000;
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
-const publicDir = path.join(process.cwd(), "public")
-
-app.use(express.json())
-app.use(cors({ origin: FRONTEND_URL, credentials: true }))
+app.use(express.json());
+if (FRONTEND_URL) {
+  app.use(cors({ origin: FRONTEND_URL, credentials: true }));
+}
 app.use(clerkMiddleware());
 
-app.get('/', (req, res) => {
-  res.send('Hello World!')
-})
+// Ensure MongoDB is connected on serverless cold starts
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
-app.get('/health', (req, res) => {
-  res.status(200).json({ ok: true })
-})
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ ok: true });
+});
 
-// if the public directory exists, serve the static files
-// this is for the production build
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
+// Mount all other routes under /api/*
 
-  app.get("/{*any}", (req, res, next) => {
-    res.sendFile(path.join(publicDir, "index.html"), (err) => next(err));
+// Only listen locally (not on Vercel serverless)
+if (!process.env.VERCEL && process.env.NODE_ENV !== "production") {
+  app.listen(port, () => {
+    console.log(`Server is listening on port ${port}`);
   });
 }
 
-if (process.env.NODE_ENV !== "production") {
-  app.listen(port, () => {
-    connectDB();
-    console.log(`Server is listening on port ${port}`)
-  })
-}
+export default app;
