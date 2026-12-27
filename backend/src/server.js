@@ -36,7 +36,7 @@ if (fs.existsSync(publicDir)) {
   });
 }
 
-if (process.env.NODE_ENV !== production) {
+if (process.env.NODE_ENV !== "production") {
   app.listen(port, () => {
     connectDB();
     console.log(`Server is listening on port ${port}`)
