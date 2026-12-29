@@ -6,8 +6,8 @@ import { connectDB } from "./lib/db.js";
 import clerkWebhook from "./webhooks/clerk.webhook.js"
 import authRoutes from "./routes/auth.route.js"
 import messageRoutes from "./routes/message.route.js"
+import { app, server} from "./lib/socket.js"
 
-const app = express();
 const port = process.env.PORT || 3000;
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
@@ -40,7 +40,7 @@ app.use("/api/messages", messageRoutes);
 
 // Only listen locally (not on Vercel serverless)
 if (!process.env.VERCEL && process.env.NODE_ENV !== "production") {
-  app.listen(port, () => {
+  server.listen(port, () => {
     console.log(`Server is listening on port ${port}`);
   });
 }
