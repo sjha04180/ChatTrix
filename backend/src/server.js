@@ -3,10 +3,13 @@ import express from "express";
 import cors from "cors";
 import { clerkMiddleware } from "@clerk/express";
 import { connectDB } from "./lib/db.js";
+import clerkWebhook from "./webhooks/clerk.webhook.js"
 
 const app = express();
 const port = process.env.PORT || 3000;
 const FRONTEND_URL = process.env.FRONTEND_URL;
+
+app.use("api/webhooks/clerk", express.raw({ type: "application/json" }), clerkWebhook);
 
 app.use(express.json());
 if (FRONTEND_URL) {
