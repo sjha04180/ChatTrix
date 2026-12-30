@@ -1,35 +1,45 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { DEFAULT_THEME_PRESET_ID } from "../data/herouiThemePresets";
-import { applyThemePresetToDocument, isValidThemePreset, ThemeContext } from "./theme";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { DEFAULT_THEME_PRESET_ID, type ThemePresetId } from "../data/herouiThemePresets";
+import {
+  applyThemePresetToDocument,
+  isValidThemePreset,
+  ThemeContext,
+  type ThemeMode,
+} from "./theme";
 
-function getSystemTheme() {
+function getSystemTheme(): ThemeMode {
   if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function readStoredTheme() {
+function readStoredTheme(): ThemeMode | null {
   const theme = localStorage.getItem("theme");
   if (theme === "light" || theme === "dark") return theme;
 
   return null;
 }
 
-function applyDomTheme(theme) {
+function applyDomTheme(theme: ThemeMode): void {
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
   root.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
 }
 
-function readStoredThemePreset() {
+function readStoredThemePreset(): ThemePresetId {
   const themePreset = localStorage.getItem("theme-preset");
   if (themePreset && isValidThemePreset(themePreset)) return themePreset;
 
   return DEFAULT_THEME_PRESET_ID;
 }
 
-export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(() => readStoredTheme() ?? getSystemTheme());
-  const [themePreset, setThemePresetState] = useState(readStoredThemePreset);
+interface ThemeProviderProps {
+  children: ReactNode;
+}
+
+export function ThemeProvider({ children }: ThemeProviderProps) {
+  const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme() ?? getSystemTheme());
+  const [themePreset, setThemePresetState] = useState<ThemePresetId>(readStoredThemePreset);
 
   // this applies light/dark mode
   useLayoutEffect(() => {
@@ -47,13 +57,13 @@ export function ThemeProvider({ children }) {
     localStorage.setItem("theme-preset", themePreset);
   }, [theme, themePreset]);
 
-  const setTheme = (next) => setThemeState(next);
+  const setTheme: Dispatch<SetStateAction<ThemeMode>> = (next) => setThemeState(next);
 
-  const toggleTheme = () => {
+  const toggleTheme = (): void => {
     setThemeState((t) => (t === "dark" ? "light" : "dark"));
   };
 
-  const setThemePreset = (next) => {
+  const setThemePreset: Dispatch<SetStateAction<ThemePresetId>> = (next) => {
     setThemePresetState((prev) => {
       const resolved = typeof next === "function" ? next(prev) : next;
       return isValidThemePreset(resolved) ? resolved : DEFAULT_THEME_PRESET_ID;

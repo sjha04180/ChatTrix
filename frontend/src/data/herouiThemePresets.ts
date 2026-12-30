@@ -1,3 +1,9 @@
+export interface ThemePreset {
+  id: string;
+  label: string;
+  swatch: string;
+}
+
 /** HeroUI-style accent presets (Theme Builder palette). IDs match `data-theme-preset` in CSS. */
 export const HERO_UI_THEME_PRESETS = [
   {
@@ -66,6 +72,8 @@ export const HERO_UI_THEME_PRESETS = [
     swatch:
       "radial-gradient(circle at 30% 25%, oklch(0.92 0.14 85), oklch(0.78 0.18 65) 55%, oklch(0.68 0.2 55))",
   },
-];
+] as const satisfies readonly ThemePreset[];
 
-export const DEFAULT_THEME_PRESET_ID = "default";
+export type ThemePresetId = (typeof HERO_UI_THEME_PRESETS)[number]["id"];
+
+export const DEFAULT_THEME_PRESET_ID: ThemePresetId = "default";

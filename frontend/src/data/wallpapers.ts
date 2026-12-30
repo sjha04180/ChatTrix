@@ -1,9 +1,25 @@
-export const WALLPAPER_SECTIONS = [
+import type { CSSProperties } from "react";
+
+export type WallpaperCategory = "desktop" | "abstract";
+
+export interface WallpaperSection {
+  id: WallpaperCategory;
+  title: string;
+}
+
+export interface Wallpaper {
+  id: string;
+  category: WallpaperCategory;
+  label: string;
+  url: string;
+}
+
+export const WALLPAPER_SECTIONS: WallpaperSection[] = [
   { id: "desktop", title: "Desktop" },
   { id: "abstract", title: "Abstract" },
 ];
 
-export const WALLPAPERS = [
+export const WALLPAPERS: Wallpaper[] = [
   {
     id: "sonoma-horizon",
     category: "desktop",
@@ -84,7 +100,7 @@ export const WALLPAPERS = [
   },
 ];
 
-export function frameStyleFromUrl(url) {
+export function frameStyleFromUrl(url: string): CSSProperties {
   return {
     backgroundImage: `url("${url}")`,
     backgroundSize: "cover",
@@ -92,6 +108,6 @@ export function frameStyleFromUrl(url) {
   };
 }
 
-export function getWallpaperById(id) {
+export function getWallpaperById(id: string): Wallpaper {
   return WALLPAPERS.find((w) => w.id === id) ?? WALLPAPERS[0];
 }

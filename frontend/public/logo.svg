@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <!-- Vibrant electric-blue app icon background matching auth.png -->
+    <linearGradient id="bgGrad" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38B6FF" />
+      <stop offset="42%" stop-color="#0A84FF" />
+      <stop offset="100%" stop-color="#003EC2" />
+    </linearGradient>
+
+    <!-- Soft top specular sheen -->
+    <radialGradient id="topGlow" cx="32%" cy="14%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Bottom depth glow -->
+    <radialGradient id="bottomShade" cx="72%" cy="92%" r="60%">
+      <stop offset="0%" stop-color="#001B66" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#001B66" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Back frosted speech bubble -->
+    <linearGradient id="backBubble" x1="210" y1="108" x2="424" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6F4FF" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#8FD0FF" stop-opacity="0.72" />
+    </linearGradient>
+
+    <!-- Front crisp white speech bubble -->
+    <linearGradient id="frontBubble" x1="88" y1="176" x2="336" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EAF2FF" />
+    </linearGradient>
+
+    <!-- Typing dot gradient -->
+    <linearGradient id="dotGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E90FF" />
+      <stop offset="100%" stop-color="#0052E0" />
+    </linearGradient>
+
+    <!-- Subtle inner ring stroke -->
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Elevation shadows -->
+    <filter id="backShadow" x="0" y="0" width="512" height="512" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#00227A" flood-opacity="0.28" />
+    </filter>
+    <filter id="frontShadow" x="0" y="0" width="512" height="512" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#001D6B" flood-opacity="0.34" />
+    </filter>
+  </defs>
+
+  <!-- Rounded squircle base -->
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#bgGrad)" />
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#topGlow)" />
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#bottomShade)" />
+  <rect x="3" y="3" width="506" height="506" rx="113" stroke="url(#rimGrad)" stroke-width="6" />
+
+  <!-- Secondary back speech bubble (top-right) -->
+  <g filter="url(#backShadow)">
+    <path
+      d="M276 112H356C395.765 112 428 144.235 428 184V212C428 248.105 401.416 278.005 366.743 283.195C370.517 296.322 377.49 306.842 385.158 313.868C389.03 317.416 386.625 324 381.376 324C357.311 324 335.424 313.68 320.233 297.283C316.298 293.035 310.713 290 304.918 290H276C236.235 290 204 257.765 204 218V184C204 144.235 236.235 112 276 112Z"
+      fill="url(#backBubble)"
+    />
+  </g>
+
+  <!-- Primary foreground speech bubble (center-left) -->
+  <g filter="url(#frontShadow)">
+    <path
+      d="M170 176H270C319.706 176 360 216.294 360 266V282C360 331.706 319.706 372 270 372H186.185C178.48 372 171.132 375.239 165.913 380.91C148.555 399.77 123.384 410.5 96.462 410.5C90.733 410.5 87.988 403.467 92.201 399.589C102.707 389.918 111.716 376.405 115.637 359.793C93.892 343.377 80 317.345 80 288V266C80 216.294 120.294 176 170 176Z"
+      fill="url(#frontBubble)"
+    />
+  </g>
+
+  <!-- Three crisp typing dots -->
+  <circle cx="158" cy="274" r="20" fill="url(#dotGrad)" />
+  <circle cx="220" cy="274" r="20" fill="url(#dotGrad)" />
+  <circle cx="282" cy="274" r="20" fill="url(#dotGrad)" />
+</svg>
