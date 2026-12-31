@@ -1,10 +1,7 @@
 import { create } from "zustand";
-import { io, type Socket } from "socket.io-client";
+import type { Socket } from "socket.io-client";
 import { axiosInstance } from "../lib/axios";
-
-const BASE_URL =
-  import.meta.env.VITE_SOCKET_URL ||
-  (import.meta.env.MODE === "development" ? "http://localhost:3000" : "/");
+import { clearAuthenticatedSocket, connectAuthenticatedSocket } from "../lib/socket";
 
 export interface AuthUser {
   _id: string;
@@ -55,23 +52,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   connectSocket: (user: AuthUser) => {
-    if (!user || get().socket) return;
+    if (!user) return;
 
-    const socket = io(BASE_URL, {
-      query: { userId: user._id },
-      withCredentials: true,
-    });
+    const socket = connectAuthenticatedSocket(user._id);
 
-    set({ socket });
-
+    socket.off("getOnlineUsers");
     socket.on("getOnlineUsers", (userIds: string[]) => {
       set({ onlineUsers: userIds });
     });
+
+    set({ socket });
   },
 
   disconnectSocket: () => {
-    const socket = get().socket;
-    socket?.disconnect();
+    clearAuthenticatedSocket();
     set({ socket: null });
   },
 }));
