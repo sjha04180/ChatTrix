@@ -3,15 +3,21 @@ import express from "express";
 import cors from "cors";
 import { clerkMiddleware } from "@clerk/express";
 import { connectDB } from "./lib/db.js";
-import clerkWebhook from "./webhooks/clerk.webhook.js"
-import authRoutes from "./routes/auth.route.js"
-import messageRoutes from "./routes/message.route.js"
-import { app, server} from "./lib/socket.js"
+import clerkWebhook from "./webhooks/clerk.webhook.js";
+import authRoutes from "./routes/auth.route.js";
+import messageRoutes from "./routes/message.route.js";
+import { app, server } from "./lib/socket.js";
 
-const port = process.env.PORT || 3000;
-const FRONTEND_URL = process.env.FRONTEND_URL;
+const port = Number(process.env.PORT) || 3000;
+const allowedOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 
-// Ensure MongoDB is connected on serverless cold starts
+// Render sits behind a reverse proxy
+app.set("trust proxy", 1);
+
+// Ensure MongoDB is connected before handling requests
 app.use(async (req, res, next) => {
   try {
     await connectDB();
@@ -25,10 +31,14 @@ app.use(async (req, res, next) => {
 app.use("/api/webhooks/clerk", express.raw({ type: "application/json" }), clerkWebhook);
 
 app.use(express.json());
-if (FRONTEND_URL) {
-  app.use(cors({ origin: FRONTEND_URL, credentials: true }));
+if (allowedOrigins.length > 0) {
+  app.use(cors({ origin: allowedOrigins, credentials: true }));
 }
 app.use(clerkMiddleware());
+
+app.get("/", (req, res) => {
+  res.status(200).json({ ok: true });
+});
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({ ok: true });
@@ -36,13 +46,22 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
-// Mount all other routes under /api/*
 
-// Only listen locally (not on Vercel serverless)
-if (!process.env.VERCEL && process.env.NODE_ENV !== "production") {
-  server.listen(port, () => {
-    console.log(`Server is listening on port ${port}`);
+// Start persistent HTTP + Socket.IO server (Render & local dev)
+server.listen(port, "0.0.0.0", () => {
+  console.log(`Server is listening on port ${port}`);
+  connectDB().catch((err) => {
+    console.error("Initial MongoDB connection error:", err.message);
   });
-}
+});
+
+// Graceful shutdown on Render redeploys
+const shutdown = () => {
+  server.close(() => {
+    process.exit(0);
+  });
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 
 export default app;

@@ -1,4 +1,4 @@
-export const APP_NAME = "Yapper";
+export const APP_NAME = "ChatTrix";
 
 export interface AppLogoProps {
   className?: string;

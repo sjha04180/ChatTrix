@@ -217,7 +217,7 @@ export const useChatStore = create<ChatState>()(
       },
     }),
     {
-      name: "yapper-storage",
+      name: "ChatTrix-storage",
       partialize: (state) => ({ isSoundEnabled: state.isSoundEnabled }),
     },
   ),
