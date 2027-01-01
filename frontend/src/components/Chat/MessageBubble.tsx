@@ -4,6 +4,7 @@ import {
   CornerUpRightIcon,
   FilmIcon,
   ImageIcon,
+  PinIcon,
   StarIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type TouchEvent } from "react";
@@ -40,6 +41,7 @@ export interface MessageBubbleProps {
   onToggleSelect: (messageId: string) => void;
   onJumpToMessage: (messageId: string) => void;
   onReact: (messageId: string, emoji: string) => void;
+  onOpenMediaViewer?: (messageId: string) => void;
 }
 
 export function MessageBubble({
@@ -52,6 +54,7 @@ export function MessageBubble({
   onToggleSelect,
   onJumpToMessage,
   onReact,
+  onOpenMediaViewer,
 }: MessageBubbleProps) {
   const isOwnMessage = message.role === "me";
   const longPressTimerRef = useRef<number | null>(null);
@@ -60,6 +63,7 @@ export function MessageBubble({
   const didOpenContextMenuRef = useRef(false);
   const suppressClickRef = useRef(false);
   const [openReactionEmoji, setOpenReactionEmoji] = useState<string | null>(null);
+  const [imageError, setImageError] = useState(false);
   const reactionPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const groupedReactions = useMemo<GroupedReaction[]>(() => {
@@ -177,6 +181,11 @@ export function MessageBubble({
       ? "You"
       : message.replyTo?.senderName || "User";
 
+  const hasMedia =
+    !message.isDeletedForEveryone && Boolean(message.imageUrl || message.videoUrl);
+  const hasCaption = Boolean(message.text?.trim());
+  const isMediaOnly = hasMedia && !hasCaption;
+
   const activeGroup = groupedReactions.find((g) => g.emoji === openReactionEmoji);
 
   return (
@@ -217,7 +226,8 @@ export function MessageBubble({
           onTouchCancel={handleTouchEndOrCancel}
           onClickCapture={handleClickCapture}
           className={[
-            "msg-bubble-touch relative max-w-[min(90%,28rem)] rounded-2xl px-3 py-2 text-[15px] leading-snug sm:max-w-[min(75%,28rem)] sm:px-3.5",
+            "msg-bubble-touch relative max-w-[min(86%,22rem)] rounded-2xl text-[15px] leading-snug sm:max-w-[min(72%,22rem)]",
+            hasMedia ? "overflow-hidden p-1" : "px-3 py-2 sm:px-3.5",
             isOwnMessage
               ? "rounded-br-md bg-accent text-accent-foreground"
               : "msg-bubble-incoming rounded-bl-md bg-surface",
@@ -226,7 +236,11 @@ export function MessageBubble({
         >
           {/* Forwarded indicator */}
           {message.isForwarded && !message.isDeletedForEveryone ? (
-            <p className="mb-1 flex items-center gap-1 text-[11px] italic opacity-75">
+            <p
+              className={`mb-1 flex items-center gap-1 text-[11px] italic opacity-75 ${
+                hasMedia ? "px-2 pt-1" : ""
+              }`}
+            >
               <CornerUpRightIcon className="size-3 shrink-0" aria-hidden />
               Forwarded
             </p>
@@ -275,37 +289,119 @@ export function MessageBubble({
           ) : (
             <>
               {message.imageUrl ? (
-                <img
-                  src={withTransform(message.imageUrl, IMAGE_TRANSFORM)}
-                  alt=""
-                  draggable={false}
-                  className="mb-1.5 max-h-40 max-w-full rounded-lg object-cover sm:max-h-52 sm:rounded-xl"
-                />
+                <div className="relative overflow-hidden rounded-xl bg-black/20">
+                  {imageError ? (
+                    <div className="flex h-40 min-w-[200px] flex-col items-center justify-center gap-1.5 bg-zinc-900/80 px-4 text-xs text-zinc-400">
+                      <ImageIcon className="size-6 opacity-60" />
+                      <span>Image unavailable</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        if (selectionMode) return;
+                        event.stopPropagation();
+                        onOpenMediaViewer?.(message.id);
+                      }}
+                      aria-label="Open image"
+                      className="block w-full focus-visible:outline-2 focus-visible:outline-emerald-500"
+                    >
+                      <img
+                        src={withTransform(message.imageUrl, IMAGE_TRANSFORM)}
+                        alt={hasCaption ? message.text : "Shared photo"}
+                        loading="lazy"
+                        draggable={false}
+                        onError={() => setImageError(true)}
+                        className="max-h-72 w-full min-w-[180px] object-cover transition-transform duration-150 hover:scale-[1.01] sm:max-h-80"
+                      />
+                    </button>
+                  )}
+
+                  {isMediaOnly ? (
+                    <div className="pointer-events-none absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10.5px] tabular-nums text-white backdrop-blur-xs">
+                      {message.isPinned ? (
+                        <PinIcon className="size-2.5 shrink-0 fill-current" aria-label="Pinned" />
+                      ) : null}
+                      {message.isStarred ? (
+                        <StarIcon
+                          className="size-2.5 shrink-0 fill-current opacity-90"
+                          aria-label="Starred"
+                        />
+                      ) : null}
+                      <span>{message.time}</span>
+                      {isOwnMessage ? (
+                        <MessageStatusTicks status={message.status} onOverlay />
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
-              {message.videoUrl ? <MessageVideo src={message.videoUrl} /> : null}
-              {message.text ? (
-                <p className="whitespace-pre-wrap wrap-break-word">{message.text}</p>
+
+              {message.videoUrl ? (
+                <div className="relative overflow-hidden rounded-xl">
+                  <MessageVideo
+                    src={message.videoUrl}
+                    duration={message.mediaMetadata?.duration}
+                    onOpen={
+                      selectionMode || !onOpenMediaViewer
+                        ? undefined
+                        : () => onOpenMediaViewer(message.id)
+                    }
+                  />
+                  {isMediaOnly ? (
+                    <div className="pointer-events-none absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10.5px] tabular-nums text-white backdrop-blur-xs">
+                      {message.isPinned ? (
+                        <PinIcon className="size-2.5 shrink-0 fill-current" aria-label="Pinned" />
+                      ) : null}
+                      {message.isStarred ? (
+                        <StarIcon
+                          className="size-2.5 shrink-0 fill-current opacity-90"
+                          aria-label="Starred"
+                        />
+                      ) : null}
+                      <span>{message.time}</span>
+                      {isOwnMessage ? (
+                        <MessageStatusTicks status={message.status} onOverlay />
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {hasCaption ? (
+                <p
+                  className={`whitespace-pre-wrap wrap-break-word ${
+                    hasMedia ? "px-2 pt-1.5 text-[14.5px]" : ""
+                  }`}
+                >
+                  {message.text}
+                </p>
               ) : null}
             </>
           )}
 
-          {/* Timestamp + star + delivery/read ticks */}
-          <div
-            className={`mt-1 flex items-center justify-end gap-1 text-[11px] tabular-nums ${
-              isOwnMessage ? "text-accent-foreground/75" : "text-muted"
-            }`}
-          >
-            {message.isStarred && !message.isDeletedForEveryone ? (
-              <StarIcon
-                className="size-2.5 shrink-0 fill-current opacity-85"
-                aria-label="Starred"
-              />
-            ) : null}
-            <span>{message.time}</span>
-            {isOwnMessage && !message.isDeletedForEveryone ? (
-              <MessageStatusTicks status={message.status} />
-            ) : null}
-          </div>
+          {/* Timestamp + pin + star + delivery/read ticks (hidden for media-only overlay pill) */}
+          {!isMediaOnly ? (
+            <div
+              className={`mt-1 flex items-center justify-end gap-1 text-[11px] tabular-nums ${
+                hasMedia ? "px-2 pb-1" : ""
+              } ${isOwnMessage ? "text-accent-foreground/75" : "text-muted"}`}
+            >
+              {message.isPinned && !message.isDeletedForEveryone ? (
+                <PinIcon className="size-2.5 shrink-0 fill-current opacity-85" aria-label="Pinned" />
+              ) : null}
+              {message.isStarred && !message.isDeletedForEveryone ? (
+                <StarIcon
+                  className="size-2.5 shrink-0 fill-current opacity-85"
+                  aria-label="Starred"
+                />
+              ) : null}
+              <span>{message.time}</span>
+              {isOwnMessage && !message.isDeletedForEveryone ? (
+                <MessageStatusTicks status={message.status} />
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Reactions bar below bubble */}

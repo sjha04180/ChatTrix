@@ -1,5 +1,6 @@
 import { CheckCheckIcon, CheckIcon, CornerUpRightIcon, LoaderIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { axiosInstance } from "../../lib/axios";
 import { withTransform } from "../../lib/imagekit";
 import { formatReceiptTime } from "../../lib/util";
@@ -67,12 +68,12 @@ export function MessageInfoPanel({ message, onClose }: MessageInfoPanelProps) {
   const status: MessageStatus = message.status ?? info?.status ?? "sent";
   const reactions: MessageReaction[] = message.reactions ?? currentMessage.reactions ?? [];
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Message info"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-80 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -216,6 +217,7 @@ export function MessageInfoPanel({ message, onClose }: MessageInfoPanelProps) {
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

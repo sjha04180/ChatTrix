@@ -1,5 +1,6 @@
 import { LoaderIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useChatStore, type ChatMessage, type DeleteMode } from "../../store/useChatStore";
 
@@ -44,12 +45,12 @@ export function DeleteMessageModal({ messages, onClose }: DeleteMessageModalProp
 
   const title = messages.length > 1 ? `Delete ${messages.length} messages?` : "Delete message?";
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-80 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       onClick={() => {
         if (!pendingMode) onClose();
       }}
@@ -97,6 +98,7 @@ export function DeleteMessageModal({ messages, onClose }: DeleteMessageModalProp
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

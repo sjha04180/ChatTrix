@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import useScrollToBottom from "../../hooks/useScrollToBottom";
 import { useSelectedConversation, type UIMessage } from "../../hooks/useSelectedConversation";
@@ -6,10 +6,60 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { useChatStore } from "../../store/useChatStore";
 import { DeleteMessageModal } from "./DeleteMessageModal";
 import { ForwardMessageModal } from "./ForwardMessageModal";
+import { MediaGroupBubble } from "./MediaGroupBubble";
+import { MediaViewer } from "./MediaViewer";
 import { MessageBubble } from "./MessageBubble";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { MessageInfoPanel } from "./MessageInfoPanel";
 import { NoConversationPlaceholder } from "./NoConversationPlaceholder";
+
+type DisplayEntry =
+  | { kind: "single"; message: UIMessage }
+  | { kind: "group"; groupId: string; messages: UIMessage[] };
+
+function groupMessagesForDisplay(messages: UIMessage[]): DisplayEntry[] {
+  const entries: DisplayEntry[] = [];
+  let i = 0;
+
+  while (i < messages.length) {
+    const current = messages[i];
+    const hasMedia =
+      !current.isDeletedForEveryone && Boolean(current.imageUrl || current.videoUrl);
+    const groupId = current.mediaGroupId;
+
+    if (hasMedia && groupId) {
+      const batch: UIMessage[] = [current];
+      let j = i + 1;
+      while (j < messages.length) {
+        const next = messages[j];
+        const nextHasMedia =
+          !next.isDeletedForEveryone && Boolean(next.imageUrl || next.videoUrl);
+        if (nextHasMedia && next.mediaGroupId === groupId && next.role === current.role) {
+          batch.push(next);
+          j += 1;
+        } else {
+          break;
+        }
+      }
+
+      const captionCount = batch.filter((m) => m.text.trim().length > 0).length;
+      // Visually collapse into a grid when 0 or 1 caption exists; if multiple items carry
+      // individual captions, render them separately so every caption stays visible in chat.
+      if (batch.length >= 2 && captionCount <= 1) {
+        entries.push({ kind: "group", groupId, messages: batch });
+      } else {
+        for (const msg of batch) entries.push({ kind: "single", message: msg });
+      }
+      i = j;
+      continue;
+    }
+
+    entries.push({ kind: "single", message: current });
+    i += 1;
+  }
+
+  return entries;
+}
 
 interface ContextMenuState {
   message: UIMessage;
@@ -64,6 +114,10 @@ export function MessageList() {
   const closeDeleteModal = useChatStore((state) => state.closeDeleteModal);
   const reactToMessage = useChatStore((state) => state.reactToMessage);
   const toggleStarMessage = useChatStore((state) => state.toggleStarMessage);
+  const togglePinMessage = useChatStore((state) => state.togglePinMessage);
+  const mediaViewerMessageId = useChatStore((state) => state.mediaViewerMessageId);
+  const openMediaViewer = useChatStore((state) => state.openMediaViewer);
+  const closeMediaViewer = useChatStore((state) => state.closeMediaViewer);
   const setHighlightedMessageId = useChatStore((state) => state.setHighlightedMessageId);
   const isInChatSearchOpen = useChatStore((state) => state.isInChatSearchOpen);
   const inChatSearchQuery = useChatStore((state) => state.inChatSearchQuery);
@@ -131,12 +185,19 @@ export function MessageList() {
   );
 
   const normalizedSearch = isInChatSearchOpen ? inChatSearchQuery.trim().toLowerCase() : "";
-  const visibleMessages =
-    activeConversation && normalizedSearch
-      ? activeConversation.messages.filter(
-          (m) => !m.isDeletedForEveryone && m.text.toLowerCase().includes(normalizedSearch),
-        )
-      : activeConversation?.messages ?? [];
+  const visibleMessages = useMemo(
+    () =>
+      activeConversation && normalizedSearch
+        ? activeConversation.messages.filter(
+            (m) => !m.isDeletedForEveryone && m.text.toLowerCase().includes(normalizedSearch),
+          )
+        : (activeConversation?.messages ?? []),
+    [activeConversation, normalizedSearch],
+  );
+  const displayEntries = useMemo(
+    () => (normalizedSearch ? visibleMessages.map((m) => ({ kind: "single" as const, message: m })) : groupMessagesForDisplay(visibleMessages)),
+    [normalizedSearch, visibleMessages],
+  );
 
   return (
     <div className="glass-messages relative flex flex-1 flex-col overflow-hidden">
@@ -153,22 +214,36 @@ export function MessageList() {
               No messages match "{inChatSearchQuery.trim()}".
             </p>
           ) : (
-            visibleMessages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                myUserId={authUser?._id}
-                selectionMode={selectionMode}
-                isSelected={selectedMessageIds.includes(message.id)}
-                isHighlighted={highlightedMessageId === message.id}
-                onOpenContextMenu={handleOpenContextMenu}
-                onToggleSelect={toggleMessageSelection}
-                onJumpToMessage={handleJumpToMessage}
-                onReact={(id, emoji) => {
-                  void reactToMessage(id, emoji);
-                }}
-              />
-            ))
+            displayEntries.map((entry) =>
+              entry.kind === "group" ? (
+                <MediaGroupBubble
+                  key={`group-${entry.groupId}`}
+                  messages={entry.messages}
+                  myUserId={authUser?._id}
+                  selectionMode={selectionMode}
+                  selectedMessageIds={selectedMessageIds}
+                  onOpenMediaViewer={openMediaViewer}
+                  onOpenContextMenu={handleOpenContextMenu}
+                  onToggleSelect={toggleMessageSelection}
+                />
+              ) : (
+                <MessageBubble
+                  key={entry.message.id}
+                  message={entry.message}
+                  myUserId={authUser?._id}
+                  selectionMode={selectionMode}
+                  isSelected={selectedMessageIds.includes(entry.message.id)}
+                  isHighlighted={highlightedMessageId === entry.message.id}
+                  onOpenContextMenu={handleOpenContextMenu}
+                  onToggleSelect={toggleMessageSelection}
+                  onJumpToMessage={handleJumpToMessage}
+                  onReact={(id, emoji) => {
+                    void reactToMessage(id, emoji);
+                  }}
+                  onOpenMediaViewer={openMediaViewer}
+                />
+              ),
+            )
           )}
         </div>
       ) : (
@@ -193,8 +268,19 @@ export function MessageList() {
           onStar={(msg) => {
             void toggleStarMessage(msg.id);
           }}
+          onPin={(msg) => {
+            void togglePinMessage(msg.id);
+          }}
           onSelect={(msg) => enterSelectionMode(msg.id)}
           onDelete={(msg) => openDeleteModal([msg.raw])}
+        />
+      ) : null}
+
+      {mediaViewerMessageId ? (
+        <MediaViewer
+          initialMessageId={mediaViewerMessageId}
+          onClose={closeMediaViewer}
+          onJumpToMessage={handleJumpToMessage}
         />
       ) : null}
 

@@ -1,4 +1,5 @@
 import { useMediaQuery } from "./useMediaQuery";
+import type { MediaMetadata } from "../lib/media";
 import { formatMessageTime } from "../lib/util";
 import {
   useChatStore,
@@ -25,6 +26,9 @@ export interface UIMessage {
   readAt?: string | null;
   isDeletedForEveryone: boolean;
   isStarred: boolean;
+  isPinned: boolean;
+  mediaGroupId: string | null;
+  mediaMetadata?: MediaMetadata;
   raw: ChatMessage;
 }
 
@@ -79,6 +83,9 @@ function mapUserToConversation({
     readAt: message.readAt ?? null,
     isDeletedForEveryone: Boolean(message.isDeletedForEveryone),
     isStarred: Boolean(message.isStarred),
+    isPinned: Boolean(message.isPinned),
+    mediaGroupId: message.mediaGroupId ?? null,
+    mediaMetadata: message.mediaMetadata,
     raw: message,
   }));
 

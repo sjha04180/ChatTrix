@@ -27,7 +27,13 @@ async function uploadChatMedia(file) {
         folder: "/chat",
     });
 
-    return result.url;
+    return {
+        url: result.url,
+        fileId: result.fileId,
+        width: typeof result.width === "number" ? result.width : undefined,
+        height: typeof result.height === "number" ? result.height : undefined,
+        thumbnailUrl: result.thumbnailUrl || undefined,
+    };
 }
 
 export { uploadChatMedia, hasImageKitConfig };

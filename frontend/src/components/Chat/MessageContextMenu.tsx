@@ -3,6 +3,7 @@ import {
   CopyIcon,
   ForwardIcon,
   InfoIcon,
+  PinIcon,
   PlusIcon,
   ReplyIcon,
   SmilePlusIcon,
@@ -26,6 +27,7 @@ export interface MessageContextMenuProps {
   onReact: (message: UIMessage, emoji: string) => void;
   onForward: (message: UIMessage) => void;
   onStar: (message: UIMessage) => void;
+  onPin?: (message: UIMessage) => void;
   onSelect: (message: UIMessage) => void;
   onDelete: (message: UIMessage) => void;
 }
@@ -41,6 +43,7 @@ export function MessageContextMenu({
   onReact,
   onForward,
   onStar,
+  onPin,
   onSelect,
   onDelete,
 }: MessageContextMenuProps) {
@@ -231,6 +234,22 @@ export function MessageContextMenu({
               label={message.isStarred ? "Unstar" : "Star"}
               onClick={() => {
                 onStar(message);
+                onClose();
+              }}
+            />
+          ) : null}
+
+          {!isDeleted && onPin ? (
+            <MenuItem
+              icon={
+                <PinIcon
+                  className={`size-4 ${message.isPinned ? "fill-emerald-400 text-emerald-400" : ""}`}
+                  aria-hidden
+                />
+              }
+              label={message.isPinned ? "Unpin" : "Pin"}
+              onClick={() => {
+                onPin(message);
                 onClose();
               }}
             />

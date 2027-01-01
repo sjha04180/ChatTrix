@@ -41,11 +41,24 @@ app.get("/", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.status(200).json({ ok: true, apiVersion: 2 });
+  res.status(200).json({ ok: true, apiVersion: 3 });
 });
 
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
+
+// Return clean JSON errors for Multer upload validation/size failures
+app.use((err, req, res, next) => {
+  if (!err) return next();
+  if (err.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ message: "File is too large (max 25 MB)" });
+  }
+  if (err.message === "Only image and video uploads are allowed") {
+    return res.status(400).json({ message: err.message });
+  }
+  console.error("Unhandled server error:", err.message);
+  return res.status(err.status || 500).json({ message: err.message || "Internal server error" });
+});
 
 // Start persistent HTTP + Socket.IO server (Render & local dev)
 server.listen(port, "0.0.0.0", () => {

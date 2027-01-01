@@ -16,6 +16,7 @@ import {
   setDisappearingMessages,
   toggleBlockUser,
   toggleMuteConversation,
+  togglePinMessage,
   toggleStarMessage,
 } from "../controllers/message.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
@@ -35,6 +36,7 @@ router.get("/:id/contact-info", getContactInfo);
 router.post("/:id/read", markMessagesRead);
 router.post("/:id/react", reactToMessage);
 router.post("/:id/star", toggleStarMessage);
+router.post("/:id/pin", togglePinMessage);
 router.post("/:id/mute", toggleMuteConversation);
 router.post("/:id/disappearing", setDisappearingMessages);
 router.post("/:id/clear", clearChatForMe);

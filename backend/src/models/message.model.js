@@ -117,6 +117,31 @@ const messageSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    mediaGroupId: {
+      type: String,
+      default: null,
+    },
+    mediaMetadata: {
+      fileName: { type: String, default: undefined },
+      mimeType: { type: String, default: undefined },
+      size: { type: Number, default: undefined },
+      width: { type: Number, default: undefined },
+      height: { type: Number, default: undefined },
+      duration: { type: Number, default: undefined },
+    },
+    isPinned: {
+      type: Boolean,
+      default: false,
+    },
+    pinnedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    pinnedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );

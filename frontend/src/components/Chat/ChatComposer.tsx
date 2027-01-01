@@ -9,7 +9,7 @@ import { useChatStore } from "../../store/useChatStore";
 export function ChatComposer() {
   const composerText = useChatStore((state) => state.composerText);
   const isSoundEnabled = useChatStore((state) => state.isSoundEnabled);
-  const sendMediaMessage = useChatStore((state) => state.sendMediaMessage);
+  const openMediaComposer = useChatStore((state) => state.openMediaComposer);
   const isSendingMedia = useChatStore((state) => state.isSendingMedia);
   const sendTextMessage = useChatStore((state) => state.sendTextMessage);
   const setComposerText = useChatStore((state) => state.setComposerText);
@@ -45,17 +45,12 @@ export function ChatComposer() {
     playSoundIfEnabled();
   };
 
-  const handleMediaPick = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleMediaPick = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
 
-    const didSendMessage = await sendMediaMessage({
-      conversationId: activeConversationId,
-      file,
-    });
-
-    if (didSendMessage) playSoundIfEnabled();
+    openMediaComposer(files);
   };
 
   const replySenderName =
@@ -146,6 +141,7 @@ export function ChatComposer() {
         <input
           ref={mediaInputRef}
           type="file"
+          multiple
           accept="image/*,video/*"
           className="sr-only"
           disabled={isSendingMedia}

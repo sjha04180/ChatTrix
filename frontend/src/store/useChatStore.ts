@@ -4,6 +4,11 @@ import { persist } from "zustand/middleware";
 import toast from "react-hot-toast";
 
 import { axiosInstance } from "../lib/axios";
+import {
+  generateMediaGroupId,
+  type MediaMetadata,
+  type PendingMediaItem,
+} from "../lib/media";
 import { formatReceiptTime } from "../lib/util";
 import { useAuthStore } from "./useAuthStore";
 
@@ -53,6 +58,11 @@ export interface ChatMessage {
   isDeletedForEveryone?: boolean;
   deletedForEveryoneAt?: string | null;
   isStarred?: boolean;
+  isPinned?: boolean;
+  pinnedBy?: string | null;
+  pinnedAt?: string | null;
+  mediaGroupId?: string | null;
+  mediaMetadata?: MediaMetadata;
   expiresAt?: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -105,6 +115,25 @@ export type SendMessageData = { text: string; replyToMessageId?: string } | Form
 export interface SendMediaMessageInput {
   conversationId: string | null;
   file: File | null;
+  caption?: string;
+  mediaGroupId?: string | null;
+  mediaMetadata?: MediaMetadata;
+  onProgress?: (percent: number) => void;
+}
+
+export interface SendMediaBatchInput {
+  conversationId: string;
+  items: PendingMediaItem[];
+  replyToMessageId?: string;
+  onItemStatus: (
+    itemId: string,
+    patch: Partial<Pick<PendingMediaItem, "status" | "progress" | "error">>,
+  ) => void;
+}
+
+export interface SendMediaBatchResult {
+  succeededIds: string[];
+  failedIds: string[];
 }
 
 export type DeleteMode = "me" | "everyone";
@@ -139,6 +168,13 @@ interface DeletedEventPayload {
 interface StarredEventPayload {
   messageId: string;
   isStarred: boolean;
+}
+
+interface PinnedEventPayload {
+  messageId: string;
+  isPinned: boolean;
+  pinnedBy: string | null;
+  pinnedAt: string | null;
 }
 
 interface DisappearingEventPayload {
@@ -182,6 +218,10 @@ interface ChatState {
   isInChatSearchOpen: boolean;
   inChatSearchQuery: string;
 
+  // Media viewer & composer state
+  mediaViewerMessageId: string | null;
+  mediaComposerFiles: File[];
+
   getUsers: () => Promise<void>;
   getConversations: () => Promise<void>;
   getMessages: (userId: string | null | undefined) => Promise<void>;
@@ -196,6 +236,17 @@ interface ChatState {
   setSoundEnabled: (isSoundEnabled: boolean) => void;
   sendTextMessage: (conversationId: string | null) => Promise<boolean>;
   sendMediaMessage: (input: SendMediaMessageInput) => Promise<boolean>;
+  sendMediaBatch: (input: SendMediaBatchInput) => Promise<SendMediaBatchResult>;
+  replyToSpecificMessage: (
+    conversationId: string,
+    replyToMessageId: string,
+    text: string,
+  ) => Promise<boolean>;
+  openMediaViewer: (messageId: string) => void;
+  closeMediaViewer: () => void;
+  openMediaComposer: (files: File[]) => void;
+  closeMediaComposer: () => void;
+  togglePinMessage: (messageId: string) => Promise<void>;
 
   // Interaction actions
   setReplyingTo: (message: ChatMessage | null) => void;
@@ -287,6 +338,11 @@ function applyDeleteLocally(
             video: undefined,
             reactions: [],
             isStarred: false,
+            isPinned: false,
+            pinnedBy: null,
+            pinnedAt: null,
+            mediaGroupId: null,
+            mediaMetadata: undefined,
             isDeletedForEveryone: true,
             deletedForEveryoneAt: deletedAt ?? new Date().toISOString(),
           }
@@ -334,6 +390,8 @@ export const useChatStore = create<ChatState>()(
       contactInfo: null,
       isInChatSearchOpen: false,
       inChatSearchQuery: "",
+      mediaViewerMessageId: null,
+      mediaComposerFiles: [],
 
       getUsers: async () => {
         set({ isUsersLoading: true });
@@ -425,6 +483,7 @@ export const useChatStore = create<ChatState>()(
         socket.off("message:reactionRemoved");
         socket.off("message:deleted");
         socket.off("message:starred");
+        socket.off("message:pinned");
         socket.off("conversation:disappearingUpdated");
         socket.off("conversation:blockUpdated");
 
@@ -557,6 +616,24 @@ export const useChatStore = create<ChatState>()(
         });
 
         socket.on(
+          "message:pinned",
+          ({ messageId, isPinned, pinnedBy, pinnedAt }: PinnedEventPayload) => {
+            set((state) => ({
+              messages: state.messages.map((msg) =>
+                String(msg._id) === String(messageId)
+                  ? { ...msg, isPinned, pinnedBy, pinnedAt }
+                  : msg,
+              ),
+              messageInfoTarget:
+                state.messageInfoTarget &&
+                String(state.messageInfoTarget._id) === String(messageId)
+                  ? { ...state.messageInfoTarget, isPinned, pinnedBy, pinnedAt }
+                  : state.messageInfoTarget,
+            }));
+          },
+        );
+
+        socket.on(
           "conversation:disappearingUpdated",
           ({ userIds, durationHours }: DisappearingEventPayload) => {
             if (userIds.some((id) => String(id) === String(userId))) {
@@ -590,6 +667,7 @@ export const useChatStore = create<ChatState>()(
         socket.off("message:reactionRemoved");
         socket.off("message:deleted");
         socket.off("message:starred");
+        socket.off("message:pinned");
         socket.off("conversation:disappearingUpdated");
         socket.off("conversation:blockUpdated");
       },
@@ -613,6 +691,8 @@ export const useChatStore = create<ChatState>()(
           contactInfo: null,
           isInChatSearchOpen: false,
           inChatSearchQuery: "",
+          mediaViewerMessageId: null,
+          mediaComposerFiles: [],
         }));
       },
 
@@ -632,11 +712,31 @@ export const useChatStore = create<ChatState>()(
         });
       },
 
-      sendMediaMessage: async ({ conversationId, file }) => {
+      sendMediaMessage: async ({
+        conversationId,
+        file,
+        caption,
+        mediaGroupId,
+        mediaMetadata,
+        onProgress,
+      }) => {
         if (!conversationId || !file) return false;
 
         const formData = new FormData();
         formData.append("media", file);
+
+        const trimmedCaption = caption?.trim();
+        if (trimmedCaption) {
+          formData.append("text", trimmedCaption);
+        }
+
+        if (mediaGroupId) {
+          formData.append("mediaGroupId", mediaGroupId);
+        }
+
+        if (mediaMetadata) {
+          formData.append("mediaMetadata", JSON.stringify(mediaMetadata));
+        }
 
         const replyToMessageId = get().replyingTo?._id;
         if (replyToMessageId) {
@@ -645,9 +745,182 @@ export const useChatStore = create<ChatState>()(
 
         set({ isSendingMedia: true });
         try {
-          return await get().sendMessage(formData);
+          const res = await axiosInstance.post<ChatMessage>(
+            `/messages/send/${conversationId}`,
+            formData,
+            {
+              onUploadProgress: (progressEvent) => {
+                if (onProgress && progressEvent.total) {
+                  onProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
+                }
+              },
+            },
+          );
+          set((state) => {
+            const exists = state.messages.some((m) => m._id === res.data._id);
+            return {
+              messages: exists ? state.messages : [...state.messages, res.data],
+              replyingTo: null,
+            };
+          });
+          get().getConversations();
+          if (get().isContactInfoOpen) {
+            void get().fetchContactInfo(conversationId);
+          }
+          return true;
+        } catch (error) {
+          toast.error(getApiErrorMessage(error, "Failed to upload media"));
+          return false;
         } finally {
           set({ isSendingMedia: false });
+        }
+      },
+
+      sendMediaBatch: async ({ conversationId, items, replyToMessageId, onItemStatus }) => {
+        const succeededIds: string[] = [];
+        const failedIds: string[] = [];
+        if (items.length === 0) return { succeededIds, failedIds };
+
+        const batchGroupId = items.length > 1 ? generateMediaGroupId() : null;
+        set({ isSendingMedia: true });
+
+        try {
+          for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            if (item.status === "sent") {
+              succeededIds.push(item.id);
+              continue;
+            }
+
+            onItemStatus(item.id, { status: "uploading", progress: 0, error: undefined });
+
+            const formData = new FormData();
+            formData.append("media", item.file);
+
+            const trimmedCaption = item.caption.trim();
+            if (trimmedCaption) {
+              formData.append("text", trimmedCaption);
+            }
+
+            if (batchGroupId) {
+              formData.append("mediaGroupId", batchGroupId);
+            }
+
+            if (item.metadata) {
+              formData.append("mediaMetadata", JSON.stringify(item.metadata));
+            }
+
+            // Attach any pending chat reply only to the first item of the batch.
+            if (i === 0 && replyToMessageId) {
+              formData.append("replyToMessageId", replyToMessageId);
+            }
+
+            try {
+              const res = await axiosInstance.post<ChatMessage>(
+                `/messages/send/${conversationId}`,
+                formData,
+                {
+                  onUploadProgress: (progressEvent) => {
+                    if (progressEvent.total) {
+                      const pct = Math.min(
+                        99,
+                        Math.round((progressEvent.loaded * 100) / progressEvent.total),
+                      );
+                      onItemStatus(item.id, { progress: pct });
+                    }
+                  },
+                },
+              );
+
+              set((state) => {
+                const exists = state.messages.some((m) => m._id === res.data._id);
+                return {
+                  messages: exists ? state.messages : [...state.messages, res.data],
+                  ...(i === 0 && replyToMessageId ? { replyingTo: null } : {}),
+                };
+              });
+
+              onItemStatus(item.id, { status: "sent", progress: 100, error: undefined });
+              succeededIds.push(item.id);
+            } catch (error) {
+              const msg = getApiErrorMessage(error, "Upload failed");
+              onItemStatus(item.id, { status: "failed", progress: 0, error: msg });
+              failedIds.push(item.id);
+            }
+          }
+
+          if (succeededIds.length > 0) {
+            get().getConversations();
+            if (get().isContactInfoOpen) {
+              void get().fetchContactInfo(conversationId);
+            }
+          }
+        } finally {
+          set({ isSendingMedia: false });
+        }
+
+        return { succeededIds, failedIds };
+      },
+
+      replyToSpecificMessage: async (conversationId, replyToMessageId, text) => {
+        const trimmed = text.trim();
+        if (!conversationId || !replyToMessageId || !trimmed) return false;
+
+        try {
+          const res = await axiosInstance.post<ChatMessage>(
+            `/messages/send/${conversationId}`,
+            { text: trimmed, replyToMessageId },
+          );
+          set((state) => {
+            const exists = state.messages.some((m) => m._id === res.data._id);
+            return {
+              messages: exists ? state.messages : [...state.messages, res.data],
+            };
+          });
+          get().getConversations();
+          toast.success("Reply sent");
+          return true;
+        } catch (error) {
+          toast.error(getApiErrorMessage(error, "Failed to send reply"));
+          return false;
+        }
+      },
+
+      openMediaViewer: (mediaViewerMessageId) => set({ mediaViewerMessageId }),
+      closeMediaViewer: () => set({ mediaViewerMessageId: null }),
+
+      openMediaComposer: (mediaComposerFiles) => set({ mediaComposerFiles }),
+      closeMediaComposer: () => set({ mediaComposerFiles: [] }),
+
+      togglePinMessage: async (messageId) => {
+        try {
+          const res = await axiosInstance.post<PinnedEventPayload>(
+            `/messages/${messageId}/pin`,
+          );
+          set((state) => ({
+            messages: state.messages.map((msg) =>
+              msg._id === res.data.messageId
+                ? {
+                    ...msg,
+                    isPinned: res.data.isPinned,
+                    pinnedBy: res.data.pinnedBy,
+                    pinnedAt: res.data.pinnedAt,
+                  }
+                : msg,
+            ),
+            messageInfoTarget:
+              state.messageInfoTarget && state.messageInfoTarget._id === res.data.messageId
+                ? {
+                    ...state.messageInfoTarget,
+                    isPinned: res.data.isPinned,
+                    pinnedBy: res.data.pinnedBy,
+                    pinnedAt: res.data.pinnedAt,
+                  }
+                : state.messageInfoTarget,
+          }));
+          toast.success(res.data.isPinned ? "Message pinned" : "Message unpinned");
+        } catch (error) {
+          toast.error(getApiErrorMessage(error, "Failed to update pin"));
         }
       },
 

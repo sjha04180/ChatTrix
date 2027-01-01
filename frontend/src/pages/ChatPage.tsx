@@ -8,6 +8,7 @@ import { ChatComposer } from "../components/Chat/ChatComposer";
 import { ChatHeader } from "../components/Chat/ChatHeader";
 import ChatSidebar from "../components/Chat/ChatSidebar";
 import { ContactInfoPanel } from "../components/Chat/ContactInfoPanel";
+import { MediaComposerModal } from "../components/Chat/MediaComposerModal";
 import { MessageList } from "../components/Chat/MessageList";
 import { SelectionToolbar } from "../components/Chat/SelectionToolbar";
 
@@ -29,6 +30,8 @@ function ChatPage() {
   const openForwardModal = useChatStore((state) => state.openForwardModal);
   const openDeleteModal = useChatStore((state) => state.openDeleteModal);
   const isContactInfoOpen = useChatStore((state) => state.isContactInfoOpen);
+  const mediaComposerFiles = useChatStore((state) => state.mediaComposerFiles);
+  const closeMediaComposer = useChatStore((state) => state.closeMediaComposer);
   const setHighlightedMessageId = useChatStore((state) => state.setHighlightedMessageId);
 
   const socket = useAuthStore((state) => state.socket);
@@ -132,6 +135,14 @@ function ChatPage() {
           <ContactInfoPanel onJumpToMessage={handleJumpToMessage} />
         ) : null}
       </div>
+
+      {activeConversationId && mediaComposerFiles.length > 0 ? (
+        <MediaComposerModal
+          initialFiles={mediaComposerFiles}
+          conversationId={activeConversationId}
+          onClose={closeMediaComposer}
+        />
+      ) : null}
     </div>
   );
 }

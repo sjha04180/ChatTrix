@@ -78,6 +78,11 @@ function formatMessageDoc(doc, deletedMessageIdSet = new Set(), viewerUserId = n
     plain.video = undefined;
     plain.reactions = [];
     plain.isStarred = false;
+    plain.isPinned = false;
+    plain.pinnedBy = null;
+    plain.pinnedAt = null;
+    plain.mediaGroupId = null;
+    plain.mediaMetadata = undefined;
   } else {
     plain.reactions = Array.isArray(plain.reactions)
       ? plain.reactions.map(serializeReaction)
@@ -204,7 +209,7 @@ export async function getMessages(req, res) {
 
 export async function sendMessage(req, res) {
   try {
-    const { text, replyToMessageId } = req.body;
+    const { text, replyToMessageId, mediaGroupId, mediaMetadata: rawMediaMetadata } = req.body ?? {};
     const { id: receiverId } = req.params;
     const senderId = req.user._id;
 
@@ -231,16 +236,49 @@ export async function sendMessage(req, res) {
 
     let imageUrl;
     let videoUrl;
+    let mediaMetadata;
 
     if (req.file) {
       if (!hasImageKitConfig()) {
         return res.status(500).json({ message: "Media upload is not configured" });
       }
 
-      const url = await uploadChatMedia(req.file);
+      const uploaded = await uploadChatMedia(req.file);
+      const url = typeof uploaded === "string" ? uploaded : uploaded.url;
       if (req.file.mimetype.startsWith("video/")) videoUrl = url;
       else imageUrl = url;
+
+      let parsedClientMeta = {};
+      if (typeof rawMediaMetadata === "string" && rawMediaMetadata.trim()) {
+        try {
+          const parsed = JSON.parse(rawMediaMetadata);
+          if (parsed && typeof parsed === "object") parsedClientMeta = parsed;
+        } catch {
+          // Ignore malformed client metadata; server-derived fields remain intact.
+        }
+      }
+
+      const toFiniteNumber = (value) =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+
+      mediaMetadata = {
+        fileName: req.file.originalname?.slice(0, 200) || undefined,
+        mimeType: req.file.mimetype || undefined,
+        size: typeof req.file.size === "number" ? req.file.size : undefined,
+        width:
+          toFiniteNumber(typeof uploaded === "object" ? uploaded.width : undefined) ??
+          toFiniteNumber(parsedClientMeta.width),
+        height:
+          toFiniteNumber(typeof uploaded === "object" ? uploaded.height : undefined) ??
+          toFiniteNumber(parsedClientMeta.height),
+        duration: toFiniteNumber(parsedClientMeta.duration),
+      };
     }
+
+    const cleanMediaGroupId =
+      req.file && typeof mediaGroupId === "string" && mediaGroupId.trim()
+        ? mediaGroupId.trim().slice(0, 100)
+        : null;
 
     const trimmedText = typeof text === "string" ? text.trim() : "";
     if (!trimmedText && !imageUrl && !videoUrl) {
@@ -295,6 +333,8 @@ export async function sendMessage(req, res) {
       text: trimmedText || undefined,
       image: imageUrl,
       video: videoUrl,
+      mediaGroupId: cleanMediaGroupId,
+      mediaMetadata,
       replyTo,
       status: isReceiverOnline ? "delivered" : "sent",
       deliveredAt: isReceiverOnline ? now : null,
@@ -426,6 +466,51 @@ export async function toggleStarMessage(req, res) {
     res.status(200).json({ messageId: String(message._id), isStarred });
   } catch (error) {
     console.error("Error in toggleStarMessage:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function togglePinMessage(req, res) {
+  try {
+    const { id: messageId } = req.params;
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({ message: "Invalid message ID" });
+    }
+
+    const message = await Message.findById(messageId);
+    if (!message) {
+      return res.status(404).json({ message: "Message not found" });
+    }
+
+    if (!isParticipant(message, myId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    if (message.isDeletedForEveryone) {
+      return res.status(400).json({ message: "Cannot pin a deleted message" });
+    }
+
+    const nextPinned = !message.isPinned;
+    message.isPinned = nextPinned;
+    message.pinnedBy = nextPinned ? myId : null;
+    message.pinnedAt = nextPinned ? new Date() : null;
+
+    await message.save();
+
+    const payload = {
+      messageId: String(message._id),
+      isPinned: message.isPinned,
+      pinnedBy: message.pinnedBy ? String(message.pinnedBy) : null,
+      pinnedAt: message.pinnedAt ? message.pinnedAt.toISOString() : null,
+    };
+
+    emitToUsers([message.senderId, message.receiverId], "message:pinned", payload);
+
+    res.status(200).json(payload);
+  } catch (error) {
+    console.error("Error in togglePinMessage:", error.message);
     res.status(500).json({ message: "Internal server error" });
   }
 }
@@ -653,8 +738,12 @@ async function performDeleteMessages(userId, messageIds, mode) {
           text: "",
           reactions: [],
           starredBy: [],
+          isPinned: false,
+          pinnedBy: null,
+          pinnedAt: null,
+          mediaGroupId: null,
         },
-        $unset: { image: "", video: "" },
+        $unset: { image: "", video: "", mediaMetadata: "" },
       },
     );
 

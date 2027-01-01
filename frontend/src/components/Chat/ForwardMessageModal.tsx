@@ -1,6 +1,7 @@
 import { Avatar } from "@heroui/react";
 import { CheckIcon, ForwardIcon, LoaderIcon, SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { getInitials } from "../../hooks/useSelectedConversation";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useChatStore, type ChatMessage, type ChatUser } from "../../store/useChatStore";
@@ -72,12 +73,12 @@ export function ForwardMessageModal({ messages, onClose }: ForwardMessageModalPr
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Forward message to"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-80 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -200,6 +201,7 @@ export function ForwardMessageModal({ messages, onClose }: ForwardMessageModalPr
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -72,6 +72,7 @@ export function ContactInfoPanel({ onJumpToMessage }: ContactInfoPanelProps) {
   const reportUser = useChatStore((state) => state.reportUser);
   const exportChat = useChatStore((state) => state.exportChat);
   const toggleStarMessage = useChatStore((state) => state.toggleStarMessage);
+  const openMediaViewer = useChatStore((state) => state.openMediaViewer);
 
   const [view, setView] = useState<PanelView>("main");
   const [mediaTab, setMediaTab] = useState<MediaTab>("media");
@@ -470,11 +471,11 @@ export function ContactInfoPanel({ onJumpToMessage }: ContactInfoPanelProps) {
                 ) : (
                   <div className="grid grid-cols-3 gap-2">
                     {media.map((item) => (
-                      <a
+                      <button
                         key={item.messageId}
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        type="button"
+                        onClick={() => openMediaViewer(item.messageId)}
+                        aria-label={item.type === "video" ? "Open video" : "Open image"}
                         className="group relative aspect-square overflow-hidden rounded-xl bg-zinc-900"
                       >
                         {item.type === "image" ? (
@@ -490,7 +491,7 @@ export function ContactInfoPanel({ onJumpToMessage }: ContactInfoPanelProps) {
                             <span className="text-[10px]">Video</span>
                           </div>
                         )}
-                      </a>
+                      </button>
                     ))}
                   </div>
                 )
