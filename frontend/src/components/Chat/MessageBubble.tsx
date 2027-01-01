@@ -4,6 +4,7 @@ import {
   CornerUpRightIcon,
   FilmIcon,
   ImageIcon,
+  StarIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type TouchEvent } from "react";
 import type { UIMessage } from "../../hooks/useSelectedConversation";
@@ -244,12 +245,18 @@ export function MessageBubble({
             </>
           )}
 
-          {/* Timestamp + delivery/read ticks */}
+          {/* Timestamp + star + delivery/read ticks */}
           <div
             className={`mt-1 flex items-center justify-end gap-1 text-[11px] tabular-nums ${
               isOwnMessage ? "text-accent-foreground/75" : "text-muted"
             }`}
           >
+            {message.isStarred && !message.isDeletedForEveryone ? (
+              <StarIcon
+                className="size-2.5 shrink-0 fill-current opacity-85"
+                aria-label="Starred"
+              />
+            ) : null}
             <span>{message.time}</span>
             {isOwnMessage && !message.isDeletedForEveryone ? (
               <MessageStatusTicks status={message.status} />

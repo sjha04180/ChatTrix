@@ -15,6 +15,8 @@ export function ChatComposer() {
   const setComposerText = useChatStore((state) => state.setComposerText);
   const replyingTo = useChatStore((state) => state.replyingTo);
   const clearReplyingTo = useChatStore((state) => state.clearReplyingTo);
+  const contactInfo = useChatStore((state) => state.contactInfo);
+  const toggleBlockUser = useChatStore((state) => state.toggleBlockUser);
 
   const authUser = useAuthStore((state) => state.authUser);
   const { activeConversation, activeConversationId } = useSelectedConversation();
@@ -60,6 +62,30 @@ export function ChatComposer() {
     replyingTo && authUser && String(replyingTo.senderId) === String(authUser._id)
       ? "You"
       : activeConversation?.peer.name || "User";
+
+  const isBlockedByMe = contactInfo?.isBlockedByMe ?? false;
+  const hasBlockedMe = contactInfo?.hasBlockedMe ?? false;
+
+  if (isBlockedByMe || hasBlockedMe) {
+    return (
+      <footer className="glass-composer shrink-0 border-t border-border px-4 py-3 text-center">
+        <p className="text-xs text-muted">
+          {isBlockedByMe
+            ? `You blocked ${activeConversation?.peer.name || "this contact"}. Unblock them to send messages.`
+            : "You can't send messages to this contact."}
+        </p>
+        {isBlockedByMe && activeConversationId ? (
+          <button
+            type="button"
+            onClick={() => void toggleBlockUser(activeConversationId)}
+            className="mt-2 rounded-full border border-accent/60 px-4 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
+          >
+            Unblock
+          </button>
+        ) : null}
+      </footer>
+    );
+  }
 
   return (
     <footer className="glass-composer shrink-0 border-t border-border px-1.5 pb-2 pt-2 sm:px-2">

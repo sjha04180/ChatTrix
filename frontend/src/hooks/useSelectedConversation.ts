@@ -24,6 +24,7 @@ export interface UIMessage {
   deliveredAt?: string | null;
   readAt?: string | null;
   isDeletedForEveryone: boolean;
+  isStarred: boolean;
   raw: ChatMessage;
 }
 
@@ -77,6 +78,7 @@ function mapUserToConversation({
     deliveredAt: message.deliveredAt ?? null,
     readAt: message.readAt ?? null,
     isDeletedForEveryone: Boolean(message.isDeletedForEveryone),
+    isStarred: Boolean(message.isStarred),
     raw: message,
   }));
 

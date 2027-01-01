@@ -10,6 +10,8 @@ import {
 } from "../lib/socket.js";
 
 const DELETED_PLACEHOLDER = "This message was deleted.";
+const VALID_DISAPPEARING_HOURS = new Set([0, 24, 168, 2160]);
+const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
 
 function isParticipant(message, userId) {
   const uid = String(userId);
@@ -30,6 +32,17 @@ function getMessageType(message) {
   return "text";
 }
 
+function notExpiredFilter() {
+  return {
+    $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }],
+  };
+}
+
+function extractUrls(text) {
+  if (!text) return [];
+  return text.match(URL_REGEX) ?? [];
+}
+
 function serializeReaction(reaction) {
   const userObj =
     reaction.userId && typeof reaction.userId === "object" && reaction.userId._id
@@ -44,17 +57,27 @@ function serializeReaction(reaction) {
   };
 }
 
-function formatMessageDoc(doc, deletedMessageIdSet = new Set()) {
+function formatMessageDoc(doc, deletedMessageIdSet = new Set(), viewerUserId = null) {
   const plain = typeof doc.toObject === "function" ? doc.toObject() : { ...doc };
 
-  // Never expose other users' delete-for-me preferences
+  // Compute per-user star state without leaking other users' arrays
+  const starredBy = Array.isArray(plain.starredBy) ? plain.starredBy : [];
+  if (viewerUserId) {
+    plain.isStarred = starredBy.some((id) => String(id) === String(viewerUserId));
+  } else {
+    plain.isStarred = false;
+  }
+
+  // Never expose private per-user preference lists
   delete plain.deletedFor;
+  delete plain.starredBy;
 
   if (plain.isDeletedForEveryone) {
     plain.text = "";
     plain.image = undefined;
     plain.video = undefined;
     plain.reactions = [];
+    plain.isStarred = false;
   } else {
     plain.reactions = Array.isArray(plain.reactions)
       ? plain.reactions.map(serializeReaction)
@@ -72,10 +95,21 @@ function formatMessageDoc(doc, deletedMessageIdSet = new Set()) {
   return plain;
 }
 
+function getDisappearingDuration(userDoc, partnerId) {
+  const entry = userDoc?.disappearingSettings?.find(
+    (s) => String(s.partnerId) === String(partnerId),
+  );
+  return entry?.durationHours ?? 0;
+}
+
+const PUBLIC_USER_PROJECTION = "-clerkId -blockedUsers -mutedConversations -disappearingSettings -reports";
+
 export async function getUsersForSidebar(req, res) {
   try {
     const loggedInUserId = req.user._id;
-    const filteredUsers = await User.find({ _id: { $ne: loggedInUserId } }).select("-clerkId");
+    const filteredUsers = await User.find({ _id: { $ne: loggedInUserId } }).select(
+      PUBLIC_USER_PROJECTION,
+    );
     res.status(200).json(filteredUsers);
   } catch (error) {
     console.error("Error in getUsersForSidebar:", error.message);
@@ -92,6 +126,7 @@ export async function getConversationsForSidebar(req, res) {
         $match: {
           $or: [{ senderId: loggedInUserId }, { receiverId: loggedInUserId }],
           deletedFor: { $ne: loggedInUserId },
+          ...notExpiredFilter(),
         },
       },
       {
@@ -103,7 +138,15 @@ export async function getConversationsForSidebar(req, res) {
       { $sort: { lastMessageAt: -1 } },
       { $lookup: { from: "users", localField: "_id", foreignField: "_id", as: "user" } },
       { $replaceRoot: { newRoot: { $first: "$user" } } },
-      { $project: { clerkId: 0 } },
+      {
+        $project: {
+          clerkId: 0,
+          blockedUsers: 0,
+          mutedConversations: 0,
+          disappearingSettings: 0,
+          reports: 0,
+        },
+      },
     ]);
 
     res.status(200).json(conversations);
@@ -123,16 +166,20 @@ export async function getMessages(req, res) {
     }
 
     const messages = await Message.find({
-      $or: [
-        { senderId: myId, receiverId: userToChatId },
-        { senderId: userToChatId, receiverId: myId },
+      $and: [
+        {
+          $or: [
+            { senderId: myId, receiverId: userToChatId },
+            { senderId: userToChatId, receiverId: myId },
+          ],
+        },
+        { deletedFor: { $ne: myId } },
+        notExpiredFilter(),
       ],
-      deletedFor: { $ne: myId },
     })
       .sort({ createdAt: 1 })
       .populate("reactions.userId", "fullName profilePic");
 
-    // Check if any replied-to message has been deleted for everyone
     const replyIds = messages
       .map((m) => m.replyTo?.messageId)
       .filter((id) => id && mongoose.Types.ObjectId.isValid(id));
@@ -148,7 +195,7 @@ export async function getMessages(req, res) {
       }
     }
 
-    res.status(200).json(messages.map((m) => formatMessageDoc(m, deletedReplySet)));
+    res.status(200).json(messages.map((m) => formatMessageDoc(m, deletedReplySet, myId)));
   } catch (error) {
     console.error("Error in getMessages:", error.message);
     res.status(500).json({ message: "Internal server error" });
@@ -165,9 +212,21 @@ export async function sendMessage(req, res) {
       return res.status(400).json({ message: "Invalid receiver ID" });
     }
 
-    const receiver = await User.findById(receiverId).select("_id");
+    const [sender, receiver] = await Promise.all([
+      User.findById(senderId).select("blockedUsers disappearingSettings"),
+      User.findById(receiverId).select("blockedUsers disappearingSettings"),
+    ]);
+
     if (!receiver) {
       return res.status(404).json({ message: "Recipient not found" });
+    }
+
+    // Enforce blocking both ways
+    if (sender?.blockedUsers?.some((id) => String(id) === String(receiverId))) {
+      return res.status(403).json({ message: "Unblock this contact to send messages" });
+    }
+    if (receiver.blockedUsers?.some((id) => String(id) === String(senderId))) {
+      return res.status(403).json({ message: "You cannot send messages to this user" });
     }
 
     let imageUrl;
@@ -224,6 +283,12 @@ export async function sendMessage(req, res) {
     const isReceiverOnline = getReceiverSocketIds(receiverId).length > 0;
     const now = new Date();
 
+    const disappearingHours = getDisappearingDuration(sender, receiverId);
+    const expiresAt =
+      disappearingHours > 0
+        ? new Date(now.getTime() + disappearingHours * 60 * 60 * 1000)
+        : null;
+
     const newMessage = new Message({
       senderId,
       receiverId,
@@ -234,21 +299,23 @@ export async function sendMessage(req, res) {
       status: isReceiverOnline ? "delivered" : "sent",
       deliveredAt: isReceiverOnline ? now : null,
       readAt: null,
+      expiresAt,
     });
 
     await newMessage.save();
 
-    const payload = formatMessageDoc(newMessage);
+    const senderPayload = formatMessageDoc(newMessage, new Set(), senderId);
+    const receiverPayload = formatMessageDoc(newMessage, new Set(), receiverId);
 
     emitToUser(senderId, "message:sent", {
       messageId: String(newMessage._id),
-      status: payload.status,
-      deliveredAt: payload.deliveredAt,
-      createdAt: payload.createdAt,
+      status: senderPayload.status,
+      deliveredAt: senderPayload.deliveredAt,
+      createdAt: senderPayload.createdAt,
     });
 
     if (isReceiverOnline) {
-      emitToUser(receiverId, "newMessage", payload);
+      emitToUser(receiverId, "newMessage", receiverPayload);
       emitToUser(senderId, "message:delivered", {
         messageIds: [String(newMessage._id)],
         receiverId: String(receiverId),
@@ -256,7 +323,7 @@ export async function sendMessage(req, res) {
       });
     }
 
-    res.status(201).json(payload);
+    res.status(201).json(senderPayload);
   } catch (error) {
     console.error("Error in sendMessage:", error.message);
     res.status(500).json({ message: "Internal server error" });
@@ -307,7 +374,7 @@ export async function getMessageInfo(req, res) {
     }
 
     res.status(200).json({
-      message: formatMessageDoc(message),
+      message: formatMessageDoc(message, new Set(), myId),
       sentAt: message.createdAt,
       deliveredAt: message.deliveredAt,
       readAt: message.readAt,
@@ -315,6 +382,50 @@ export async function getMessageInfo(req, res) {
     });
   } catch (error) {
     console.error("Error in getMessageInfo:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function toggleStarMessage(req, res) {
+  try {
+    const { id: messageId } = req.params;
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({ message: "Invalid message ID" });
+    }
+
+    const message = await Message.findById(messageId);
+    if (!message) {
+      return res.status(404).json({ message: "Message not found" });
+    }
+
+    if (!isParticipant(message, myId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    if (message.isDeletedForEveryone) {
+      return res.status(400).json({ message: "Cannot star a deleted message" });
+    }
+
+    const alreadyStarred = message.starredBy.some((id) => String(id) === String(myId));
+    if (alreadyStarred) {
+      message.starredBy = message.starredBy.filter((id) => String(id) !== String(myId));
+    } else {
+      message.starredBy.push(myId);
+    }
+
+    await message.save();
+    const isStarred = !alreadyStarred;
+
+    emitToUser(myId, "message:starred", {
+      messageId: String(message._id),
+      isStarred,
+    });
+
+    res.status(200).json({ messageId: String(message._id), isStarred });
+  } catch (error) {
+    console.error("Error in toggleStarMessage:", error.message);
     res.status(500).json({ message: "Internal server error" });
   }
 }
@@ -354,11 +465,9 @@ export async function reactToMessage(req, res) {
     let removedEmoji = null;
     if (existingIndex !== -1) {
       if (message.reactions[existingIndex].emoji === cleanEmoji) {
-        // Same emoji clicked again -> remove reaction
         removedEmoji = message.reactions[existingIndex].emoji;
         message.reactions.splice(existingIndex, 1);
       } else {
-        // Different emoji -> replace user's existing reaction
         message.reactions[existingIndex].emoji = cleanEmoji;
       }
     } else {
@@ -410,14 +519,14 @@ export async function forwardMessages(req, res) {
     const validMessageIds = [...new Set(messageIds)].filter((id) =>
       mongoose.Types.ObjectId.isValid(id),
     );
-    const validRecipientIds = [...new Set(recipientIds)]
-      .filter((id) => mongoose.Types.ObjectId.isValid(id) && String(id) !== String(senderId));
+    const validRecipientIds = [...new Set(recipientIds)].filter(
+      (id) => mongoose.Types.ObjectId.isValid(id) && String(id) !== String(senderId),
+    );
 
     if (validMessageIds.length === 0 || validRecipientIds.length === 0) {
       return res.status(400).json({ message: "Invalid message or recipient IDs" });
     }
 
-    // Load source messages in original chronological order
     const sourceMessages = await Message.find({
       _id: { $in: validMessageIds },
       $or: [{ senderId }, { receiverId: senderId }],
@@ -429,19 +538,35 @@ export async function forwardMessages(req, res) {
       return res.status(404).json({ message: "No valid messages found to forward" });
     }
 
-    const recipients = await User.find({ _id: { $in: validRecipientIds } }).select("_id");
-    if (recipients.length === 0) {
-      return res.status(404).json({ message: "No valid recipients found" });
+    const [sender, recipients] = await Promise.all([
+      User.findById(senderId).select("blockedUsers disappearingSettings"),
+      User.find({ _id: { $in: validRecipientIds } }).select("_id blockedUsers"),
+    ]);
+
+    const allowedRecipients = recipients.filter((r) => {
+      const iBlocked = sender?.blockedUsers?.some((id) => String(id) === String(r._id));
+      const theyBlocked = r.blockedUsers?.some((id) => String(id) === String(senderId));
+      return !iBlocked && !theyBlocked;
+    });
+
+    if (allowedRecipients.length === 0) {
+      return res.status(403).json({ message: "Cannot forward messages to blocked users" });
     }
 
     const createdForActive = [];
 
-    for (const recipient of recipients) {
+    for (const recipient of allowedRecipients) {
       const recipientId = recipient._id;
       const isReceiverOnline = getReceiverSocketIds(recipientId).length > 0;
+      const disappearingHours = getDisappearingDuration(sender, recipientId);
 
       for (const source of sourceMessages) {
         const now = new Date();
+        const expiresAt =
+          disappearingHours > 0
+            ? new Date(now.getTime() + disappearingHours * 60 * 60 * 1000)
+            : null;
+
         const forwarded = new Message({
           senderId,
           receiverId: recipientId,
@@ -454,21 +579,23 @@ export async function forwardMessages(req, res) {
           status: isReceiverOnline ? "delivered" : "sent",
           deliveredAt: isReceiverOnline ? now : null,
           readAt: null,
+          expiresAt,
         });
 
         await forwarded.save();
-        const payload = formatMessageDoc(forwarded);
-        createdForActive.push(payload);
+        const senderPayload = formatMessageDoc(forwarded, new Set(), senderId);
+        const receiverPayload = formatMessageDoc(forwarded, new Set(), recipientId);
+        createdForActive.push(senderPayload);
 
         emitToUser(senderId, "message:sent", {
           messageId: String(forwarded._id),
-          status: payload.status,
-          deliveredAt: payload.deliveredAt,
-          createdAt: payload.createdAt,
+          status: senderPayload.status,
+          deliveredAt: senderPayload.deliveredAt,
+          createdAt: senderPayload.createdAt,
         });
 
         if (isReceiverOnline) {
-          emitToUser(recipientId, "newMessage", payload);
+          emitToUser(recipientId, "newMessage", receiverPayload);
           emitToUser(senderId, "message:delivered", {
             messageIds: [String(forwarded._id)],
             receiverId: String(recipientId),
@@ -499,7 +626,6 @@ async function performDeleteMessages(userId, messageIds, mode) {
     return { status: 404, body: { message: "Messages not found" } };
   }
 
-  // Authorize every message belongs to a conversation the user participates in
   for (const msg of messages) {
     if (!isParticipant(msg, userId)) {
       return { status: 403, body: { message: "Not authorized to delete this message" } };
@@ -507,7 +633,6 @@ async function performDeleteMessages(userId, messageIds, mode) {
   }
 
   if (mode === "everyone") {
-    // Only the original sender can delete for everyone
     const unauthorized = messages.some((msg) => String(msg.senderId) !== String(userId));
     if (unauthorized) {
       return {
@@ -527,6 +652,7 @@ async function performDeleteMessages(userId, messageIds, mode) {
           deletedForEveryoneAt: now,
           text: "",
           reactions: [],
+          starredBy: [],
         },
         $unset: { image: "", video: "" },
       },
@@ -554,7 +680,6 @@ async function performDeleteMessages(userId, messageIds, mode) {
     };
   }
 
-  // Delete for me (per-user soft hide — document stays in MongoDB for other participants)
   const targetIds = messages.map((m) => m._id);
   await Message.updateMany(
     { _id: { $in: targetIds } },
@@ -608,6 +733,257 @@ export async function deleteMessagesBulk(req, res) {
     res.status(result.status).json(result.body);
   } catch (error) {
     console.error("Error in deleteMessagesBulk:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+// --- Contact Info & Conversation Settings ---
+
+export async function getContactInfo(req, res) {
+  try {
+    const { id: partnerId } = req.params;
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(partnerId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    const [me, partner] = await Promise.all([
+      User.findById(myId).select("blockedUsers mutedConversations disappearingSettings"),
+      User.findById(partnerId).select("fullName email profilePic blockedUsers createdAt"),
+    ]);
+
+    if (!partner) {
+      return res.status(404).json({ message: "Contact not found" });
+    }
+
+    const messages = await Message.find({
+      $and: [
+        {
+          $or: [
+            { senderId: myId, receiverId: partnerId },
+            { senderId: partnerId, receiverId: myId },
+          ],
+        },
+        { deletedFor: { $ne: myId } },
+        { isDeletedForEveryone: { $ne: true } },
+        notExpiredFilter(),
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .select("text image video senderId starredBy createdAt");
+
+    const media = [];
+    const links = [];
+    const starred = [];
+
+    for (const msg of messages) {
+      if (msg.image || msg.video) {
+        media.push({
+          messageId: String(msg._id),
+          type: msg.image ? "image" : "video",
+          url: msg.image || msg.video,
+          createdAt: msg.createdAt,
+        });
+      }
+
+      if (msg.text) {
+        const urls = extractUrls(msg.text);
+        for (const url of urls) {
+          links.push({
+            messageId: String(msg._id),
+            url,
+            text: msg.text,
+            createdAt: msg.createdAt,
+          });
+        }
+      }
+
+      if (msg.starredBy?.some((id) => String(id) === String(myId))) {
+        starred.push({
+          messageId: String(msg._id),
+          senderId: String(msg.senderId),
+          text: msg.text || "",
+          image: msg.image,
+          video: msg.video,
+          createdAt: msg.createdAt,
+        });
+      }
+    }
+
+    res.status(200).json({
+      contact: {
+        _id: String(partner._id),
+        fullName: partner.fullName,
+        email: partner.email,
+        profilePic: partner.profilePic,
+        createdAt: partner.createdAt,
+      },
+      media,
+      links,
+      docs: [],
+      starred,
+      isMuted: Boolean(me?.mutedConversations?.some((id) => String(id) === String(partnerId))),
+      isBlockedByMe: Boolean(me?.blockedUsers?.some((id) => String(id) === String(partnerId))),
+      hasBlockedMe: Boolean(partner.blockedUsers?.some((id) => String(id) === String(myId))),
+      disappearingHours: getDisappearingDuration(me, partnerId),
+    });
+  } catch (error) {
+    console.error("Error in getContactInfo:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function toggleMuteConversation(req, res) {
+  try {
+    const { id: partnerId } = req.params;
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(partnerId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    const me = await User.findById(myId).select("mutedConversations");
+    const isCurrentlyMuted = me.mutedConversations.some((id) => String(id) === String(partnerId));
+
+    if (isCurrentlyMuted) {
+      await User.findByIdAndUpdate(myId, { $pull: { mutedConversations: partnerId } });
+    } else {
+      await User.findByIdAndUpdate(myId, { $addToSet: { mutedConversations: partnerId } });
+    }
+
+    res.status(200).json({ partnerId: String(partnerId), isMuted: !isCurrentlyMuted });
+  } catch (error) {
+    console.error("Error in toggleMuteConversation:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function setDisappearingMessages(req, res) {
+  try {
+    const { id: partnerId } = req.params;
+    const durationHours = Number(req.body?.durationHours ?? 0);
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(partnerId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    if (!VALID_DISAPPEARING_HOURS.has(durationHours)) {
+      return res.status(400).json({ message: "Invalid disappearing message duration" });
+    }
+
+    const updateUserSetting = async (ownerId, targetPartnerId) => {
+      await User.findByIdAndUpdate(ownerId, {
+        $pull: { disappearingSettings: { partnerId: targetPartnerId } },
+      });
+      if (durationHours > 0) {
+        await User.findByIdAndUpdate(ownerId, {
+          $push: { disappearingSettings: { partnerId: targetPartnerId, durationHours } },
+        });
+      }
+    };
+
+    await Promise.all([
+      updateUserSetting(myId, partnerId),
+      updateUserSetting(partnerId, myId),
+    ]);
+
+    emitToUsers([myId, partnerId], "conversation:disappearingUpdated", {
+      userIds: [String(myId), String(partnerId)],
+      durationHours,
+    });
+
+    res.status(200).json({ partnerId: String(partnerId), durationHours });
+  } catch (error) {
+    console.error("Error in setDisappearingMessages:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function clearChatForMe(req, res) {
+  try {
+    const { id: partnerId } = req.params;
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(partnerId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    await Message.updateMany(
+      {
+        $or: [
+          { senderId: myId, receiverId: partnerId },
+          { senderId: partnerId, receiverId: myId },
+        ],
+      },
+      { $addToSet: { deletedFor: myId } },
+    );
+
+    res.status(200).json({ cleared: true, partnerId: String(partnerId) });
+  } catch (error) {
+    console.error("Error in clearChatForMe:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function toggleBlockUser(req, res) {
+  try {
+    const { id: targetUserId } = req.params;
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(targetUserId) || String(targetUserId) === String(myId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    const me = await User.findById(myId).select("blockedUsers");
+    const isBlocked = me.blockedUsers.some((id) => String(id) === String(targetUserId));
+
+    if (isBlocked) {
+      await User.findByIdAndUpdate(myId, { $pull: { blockedUsers: targetUserId } });
+    } else {
+      await User.findByIdAndUpdate(myId, { $addToSet: { blockedUsers: targetUserId } });
+    }
+
+    emitToUser(targetUserId, "conversation:blockUpdated", {
+      byUserId: String(myId),
+      blocked: !isBlocked,
+    });
+
+    res.status(200).json({ targetUserId: String(targetUserId), isBlockedByMe: !isBlocked });
+  } catch (error) {
+    console.error("Error in toggleBlockUser:", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+}
+
+export async function reportUser(req, res) {
+  try {
+    const { id: targetUserId } = req.params;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    const myId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(targetUserId) || String(targetUserId) === String(myId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    if (!reason) {
+      return res.status(400).json({ message: "Please provide a reason for reporting" });
+    }
+
+    await User.findByIdAndUpdate(myId, {
+      $push: {
+        reports: {
+          reportedUserId: targetUserId,
+          reason: reason.slice(0, 500),
+          createdAt: new Date(),
+        },
+      },
+    });
+
+    res.status(201).json({ reported: true });
+  } catch (error) {
+    console.error("Error in reportUser:", error.message);
     res.status(500).json({ message: "Internal server error" });
   }
 }

@@ -63,7 +63,10 @@ export function MessageList() {
   const openDeleteModal = useChatStore((state) => state.openDeleteModal);
   const closeDeleteModal = useChatStore((state) => state.closeDeleteModal);
   const reactToMessage = useChatStore((state) => state.reactToMessage);
+  const toggleStarMessage = useChatStore((state) => state.toggleStarMessage);
   const setHighlightedMessageId = useChatStore((state) => state.setHighlightedMessageId);
+  const isInChatSearchOpen = useChatStore((state) => state.isInChatSearchOpen);
+  const inChatSearchQuery = useChatStore((state) => state.inChatSearchQuery);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -127,6 +130,14 @@ export function MessageList() {
     [messagesScrollRef, setHighlightedMessageId],
   );
 
+  const normalizedSearch = isInChatSearchOpen ? inChatSearchQuery.trim().toLowerCase() : "";
+  const visibleMessages =
+    activeConversation && normalizedSearch
+      ? activeConversation.messages.filter(
+          (m) => !m.isDeletedForEveryone && m.text.toLowerCase().includes(normalizedSearch),
+        )
+      : activeConversation?.messages ?? [];
+
   return (
     <div className="glass-messages relative flex flex-1 flex-col overflow-hidden">
       {activeConversation ? (
@@ -137,22 +148,28 @@ export function MessageList() {
           <p className="mb-3 text-center text-[11px] font-medium uppercase tracking-wide text-muted">
             Today
           </p>
-          {activeConversation.messages.map((message) => (
-            <MessageBubble
-              key={message.id}
-              message={message}
-              myUserId={authUser?._id}
-              selectionMode={selectionMode}
-              isSelected={selectedMessageIds.includes(message.id)}
-              isHighlighted={highlightedMessageId === message.id}
-              onOpenContextMenu={handleOpenContextMenu}
-              onToggleSelect={toggleMessageSelection}
-              onJumpToMessage={handleJumpToMessage}
-              onReact={(id, emoji) => {
-                void reactToMessage(id, emoji);
-              }}
-            />
-          ))}
+          {normalizedSearch && visibleMessages.length === 0 ? (
+            <p className="py-10 text-center text-xs text-muted">
+              No messages match "{inChatSearchQuery.trim()}".
+            </p>
+          ) : (
+            visibleMessages.map((message) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                myUserId={authUser?._id}
+                selectionMode={selectionMode}
+                isSelected={selectedMessageIds.includes(message.id)}
+                isHighlighted={highlightedMessageId === message.id}
+                onOpenContextMenu={handleOpenContextMenu}
+                onToggleSelect={toggleMessageSelection}
+                onJumpToMessage={handleJumpToMessage}
+                onReact={(id, emoji) => {
+                  void reactToMessage(id, emoji);
+                }}
+              />
+            ))
+          )}
         </div>
       ) : (
         <NoConversationPlaceholder />
@@ -173,6 +190,9 @@ export function MessageList() {
             void reactToMessage(msg.id, emoji);
           }}
           onForward={(msg) => openForwardModal([msg.raw])}
+          onStar={(msg) => {
+            void toggleStarMessage(msg.id);
+          }}
           onSelect={(msg) => enterSelectionMode(msg.id)}
           onDelete={(msg) => openDeleteModal([msg.raw])}
         />

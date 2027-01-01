@@ -108,12 +108,28 @@ const messageSchema = new mongoose.Schema(
       ref: "User",
       default: [],
     },
+    starredBy: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "User",
+      default: [],
+    },
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );
 
 messageSchema.index({ senderId: 1, receiverId: 1, createdAt: 1 });
 messageSchema.index({ receiverId: 1, status: 1 });
+messageSchema.index(
+  { expiresAt: 1 },
+  {
+    expireAfterSeconds: 0,
+    partialFilterExpression: { expiresAt: { $type: "date" } },
+  },
+);
 
 const Message = mongoose.model("Message", messageSchema);
 

@@ -6,6 +6,7 @@ import {
   PlusIcon,
   ReplyIcon,
   SmilePlusIcon,
+  StarIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ export interface MessageContextMenuProps {
   onCopy: (message: UIMessage) => void;
   onReact: (message: UIMessage, emoji: string) => void;
   onForward: (message: UIMessage) => void;
+  onStar: (message: UIMessage) => void;
   onSelect: (message: UIMessage) => void;
   onDelete: (message: UIMessage) => void;
 }
@@ -38,6 +40,7 @@ export function MessageContextMenu({
   onCopy,
   onReact,
   onForward,
+  onStar,
   onSelect,
   onDelete,
 }: MessageContextMenuProps) {
@@ -196,6 +199,22 @@ export function MessageContextMenu({
               label="Forward"
               onClick={() => {
                 onForward(message);
+                onClose();
+              }}
+            />
+          ) : null}
+
+          {!isDeleted ? (
+            <MenuItem
+              icon={
+                <StarIcon
+                  className={`size-4 ${message.isStarred ? "fill-amber-400 text-amber-400" : ""}`}
+                  aria-hidden
+                />
+              }
+              label={message.isStarred ? "Unstar" : "Star"}
+              onClick={() => {
+                onStar(message);
                 onClose();
               }}
             />
