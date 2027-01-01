@@ -45,6 +45,7 @@ export function MessageContextMenu({
   onDelete,
 }: MessageContextMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const backdropPointerDownRef = useRef(false);
   const [position, setPosition] = useState<{ left: number; top: number }>({
     left: anchor.x,
     top: anchor.y,
@@ -80,21 +81,9 @@ export function MessageContextMenu({
       }
     };
 
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node | null;
-      if (menuRef.current && target && !menuRef.current.contains(target)) {
-        onClose();
-      }
-    };
-
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("touchstart", handlePointerDown);
-
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("touchstart", handlePointerDown);
     };
   }, [onClose]);
 
@@ -102,20 +91,28 @@ export function MessageContextMenu({
     <>
       <div
         aria-hidden
-        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none"
+        className="fixed inset-0 z-40 touch-none bg-black/20 backdrop-blur-[1px] [-webkit-tap-highlight-color:transparent] [@media(hover:none)]:cursor-pointer sm:bg-transparent sm:backdrop-blur-none"
+        onPointerDown={(e) => {
+          // Only a fresh press that starts on the backdrop after mount can dismiss the menu.
+          if (e.target === e.currentTarget) {
+            backdropPointerDownRef.current = true;
+          }
+        }}
+        onPointerCancel={() => {
+          backdropPointerDownRef.current = false;
+        }}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          onClose();
-        }}
-        onTouchStart={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onClose();
+          if (backdropPointerDownRef.current) {
+            backdropPointerDownRef.current = false;
+            onClose();
+          }
         }}
         onContextMenu={(e) => {
+          // Swallow the delayed native contextmenu event Android Chrome fires right after long-press.
           e.preventDefault();
-          onClose();
+          e.stopPropagation();
         }}
       />
       <div
