@@ -1,29 +1,119 @@
 import mongoose from "mongoose";
 
-const messageSchema = new mongoose.Schema(
-    {
-        senderId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: true,
-        },
-        receiverId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: true,
-        },
-        text: {
-            type: String,
-        },
-        image: {
-            type: String,
-        },
-        video: {
-            type: String,
-        },
+const reactionSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
     },
-    { timestamps: true },
+    emoji: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+  },
+  { _id: false },
 );
+
+const replyToSchema = new mongoose.Schema(
+  {
+    messageId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message",
+    },
+    senderId: {
+      type: String,
+    },
+    senderName: {
+      type: String,
+    },
+    content: {
+      type: String,
+    },
+    messageType: {
+      type: String,
+      enum: ["text", "image", "video"],
+    },
+  },
+  { _id: false },
+);
+
+const messageSchema = new mongoose.Schema(
+  {
+    senderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    receiverId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    text: {
+      type: String,
+    },
+    image: {
+      type: String,
+    },
+    video: {
+      type: String,
+    },
+    replyTo: {
+      type: replyToSchema,
+      default: undefined,
+    },
+    reactions: {
+      type: [reactionSchema],
+      default: [],
+    },
+    isForwarded: {
+      type: Boolean,
+      default: false,
+    },
+    forwardedFromMessageId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message",
+      default: undefined,
+    },
+    originalSenderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
+    },
+    status: {
+      type: String,
+      enum: ["sent", "delivered", "read"],
+      default: "sent",
+    },
+    deliveredAt: {
+      type: Date,
+      default: null,
+    },
+    readAt: {
+      type: Date,
+      default: null,
+    },
+    isDeletedForEveryone: {
+      type: Boolean,
+      default: false,
+    },
+    deletedForEveryoneAt: {
+      type: Date,
+      default: null,
+    },
+    deletedFor: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "User",
+      default: [],
+    },
+  },
+  { timestamps: true },
+);
+
+messageSchema.index({ senderId: 1, receiverId: 1, createdAt: 1 });
+messageSchema.index({ receiverId: 1, status: 1 });
 
 const Message = mongoose.model("Message", messageSchema);
 

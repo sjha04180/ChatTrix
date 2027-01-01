@@ -1,6 +1,13 @@
 import { useMediaQuery } from "./useMediaQuery";
 import { formatMessageTime } from "../lib/util";
-import { useChatStore, type ChatMessage, type ChatUser } from "../store/useChatStore";
+import {
+  useChatStore,
+  type ChatMessage,
+  type ChatUser,
+  type MessageReaction,
+  type MessageReplyTo,
+  type MessageStatus,
+} from "../store/useChatStore";
 import { useAuthStore, type AuthUser } from "../store/useAuthStore";
 
 export interface UIMessage {
@@ -10,6 +17,14 @@ export interface UIMessage {
   time: string;
   imageUrl?: string;
   videoUrl?: string;
+  replyTo?: MessageReplyTo;
+  reactions: MessageReaction[];
+  isForwarded: boolean;
+  status: MessageStatus;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+  isDeletedForEveryone: boolean;
+  raw: ChatMessage;
 }
 
 export interface ConversationPeer {
@@ -42,14 +57,6 @@ export function getInitials(name: string): string {
     .join("");
 }
 
-// mapUserToConversation is an adapter — it converts the raw backend shapes
-// (a user document + an array of message documents) into the clean view-model
-// that the chat UI components expect to render.
-
-// Two transformations happen:
-// 1. Messages → UI messages
-// 2. User → peer
-
 function mapUserToConversation({
   user,
   messages,
@@ -63,6 +70,14 @@ function mapUserToConversation({
     time: formatMessageTime(message.createdAt),
     imageUrl: message.image,
     videoUrl: message.video,
+    replyTo: message.replyTo,
+    reactions: message.reactions ?? [],
+    isForwarded: Boolean(message.isForwarded),
+    status: message.status ?? "sent",
+    deliveredAt: message.deliveredAt ?? null,
+    readAt: message.readAt ?? null,
+    isDeletedForEveryone: Boolean(message.isDeletedForEveryone),
+    raw: message,
   }));
 
   return {
