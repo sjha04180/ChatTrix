@@ -14,6 +14,9 @@ export interface ThemeContextValue {
   toggleTheme: () => void;
   themePreset: ThemePresetId;
   setThemePreset: Dispatch<SetStateAction<ThemePresetId>>;
+  isGlassMode: boolean;
+  setGlassMode: Dispatch<SetStateAction<boolean>>;
+  toggleGlassMode: () => void;
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);

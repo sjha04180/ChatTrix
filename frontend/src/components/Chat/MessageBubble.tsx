@@ -18,7 +18,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         className={`max-w-[min(90%,28rem)] rounded-2xl px-3 py-2 text-[15px] leading-snug sm:max-w-[min(75%,28rem)] sm:px-3.5 ${
           isOwnMessage
             ? "rounded-br-md bg-accent text-accent-foreground"
-            : "rounded-bl-md bg-surface"
+            : "msg-bubble-incoming rounded-bl-md bg-surface"
         }`}
       >
         {message.imageUrl ? (

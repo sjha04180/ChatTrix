@@ -54,3 +54,147 @@
     transform: translateX(100%);
   }
 }
+
+@keyframes gargantua-drift {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.018);
+  }
+}
+
+@keyframes gargantua-glow {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Smooth transitions when toggling Liquid Glass mode */
+.glass-shell,
+.glass-sidebar,
+.glass-header,
+.glass-messages,
+.glass-composer,
+.glass-auth-hero,
+.glass-modal {
+  transition:
+    background-color 280ms ease,
+    border-color 280ms ease,
+    box-shadow 280ms ease;
+}
+
+/* macOS-inspired Liquid Glass mode (dark default) */
+html.glass-mode .glass-shell {
+  background-color: rgba(15, 15, 22, 0.54);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html.glass-mode .glass-sidebar {
+  background-color: rgba(12, 12, 18, 0.36);
+  border-right-color: rgba(255, 255, 255, 0.1);
+}
+
+html.glass-mode .glass-header {
+  background-color: rgba(20, 20, 28, 0.38);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.glass-mode .glass-messages {
+  background-color: transparent;
+}
+
+html.glass-mode .glass-composer {
+  background-color: rgba(16, 16, 24, 0.4);
+  border-top-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html.glass-mode .glass-auth-hero {
+  background-color: rgba(6, 6, 12, 0.48);
+  border-right-color: rgba(255, 255, 255, 0.1);
+}
+
+html.glass-mode .msg-bubble-incoming {
+  background-color: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html.glass-mode .glass-modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html.glass-mode .glass-modal {
+  background-color: rgba(24, 24, 32, 0.72);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Light-mode Liquid Glass variant */
+html.glass-mode[data-theme="light"] .glass-shell {
+  background-color: rgba(255, 255, 255, 0.62);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+html.glass-mode[data-theme="light"] .glass-sidebar {
+  background-color: rgba(255, 255, 255, 0.34);
+  border-right-color: rgba(0, 0, 0, 0.08);
+}
+
+html.glass-mode[data-theme="light"] .glass-header {
+  background-color: rgba(255, 255, 255, 0.44);
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+html.glass-mode[data-theme="light"] .glass-composer {
+  background-color: rgba(255, 255, 255, 0.44);
+  border-top-color: rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+html.glass-mode[data-theme="light"] .glass-auth-hero {
+  background-color: rgba(8, 8, 16, 0.78);
+  border-right-color: rgba(255, 255, 255, 0.12);
+}
+
+html.glass-mode[data-theme="light"] .msg-bubble-incoming {
+  background-color: rgba(255, 255, 255, 0.74);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+html.glass-mode[data-theme="light"] .glass-modal {
+  background-color: rgba(28, 28, 36, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-shell,
+  .glass-sidebar,
+  .glass-header,
+  .glass-messages,
+  .glass-composer,
+  .glass-auth-hero,
+  .glass-modal {
+    transition: none;
+  }
+}

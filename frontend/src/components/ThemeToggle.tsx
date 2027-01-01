@@ -11,17 +11,25 @@ export function ThemeToggle() {
         size="sm"
         variant={theme === "light" ? "primary" : "ghost"}
         isIconOnly
+        aria-label="Light mode"
+        aria-pressed={theme === "light"}
         onPress={() => setTheme("light")}
       >
-        <Sun className="size-4" />
+        <span title="Light mode" className="inline-flex items-center justify-center">
+          <Sun className="size-4" aria-hidden />
+        </span>
       </Button>
       <Button
         size="sm"
         variant={theme === "dark" ? "primary" : "ghost"}
         isIconOnly
+        aria-label="Dark mode"
+        aria-pressed={theme === "dark"}
         onPress={() => setTheme("dark")}
       >
-        <Moon className="size-4" />
+        <span title="Dark mode" className="inline-flex items-center justify-center">
+          <Moon className="size-4" aria-hidden />
+        </span>
       </Button>
     </div>
   );

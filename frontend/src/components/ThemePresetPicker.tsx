@@ -16,14 +16,22 @@ export function ThemePresetPicker() {
   return (
     <Modal.Root state={modal}>
       <Modal.Trigger>
-        <Button variant="ghost" size="sm" isIconOnly className="text-foreground">
-          <Palette className="size-5" />
+        <Button
+          variant="ghost"
+          size="sm"
+          isIconOnly
+          className="text-foreground"
+          aria-label="Change accent theme"
+        >
+          <span title="Accent theme" className="inline-flex items-center justify-center">
+            <Palette className="size-5" aria-hidden />
+          </span>
         </Button>
       </Modal.Trigger>
 
-      <Modal.Backdrop variant="opaque">
+      <Modal.Backdrop variant="opaque" className="glass-modal-backdrop">
         <Modal.Container size="md" scroll="inside" placement="center">
-          <Modal.Dialog className="max-h-[85dvh] border border-white/10 bg-[#2a2a2c] text-foreground shadow-2xl">
+          <Modal.Dialog className="glass-modal max-h-[85dvh] border border-white/10 bg-[#2a2a2c] text-foreground shadow-2xl">
             <Modal.Header className="flex flex-row items-center justify-between gap-3 border-b border-white/10 pb-3">
               <Modal.Heading className="text-lg font-semibold tracking-tight text-white">
                 Accent theme

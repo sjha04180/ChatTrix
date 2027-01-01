@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-export type WallpaperCategory = "desktop" | "abstract";
+export type WallpaperCategory = "desktop" | "abstract" | "custom";
 
 export interface WallpaperSection {
   id: WallpaperCategory;
