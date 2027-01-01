@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { UIMessage } from "../../hooks/useSelectedConversation";
 import { EmojiPickerPopover } from "./EmojiPickerPopover";
 
-export const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
 
 export interface MessageContextMenuProps {
   message: UIMessage;
