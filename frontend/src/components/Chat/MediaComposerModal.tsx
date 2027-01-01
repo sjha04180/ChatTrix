@@ -324,7 +324,7 @@ export function MediaComposerModal({
       />
 
       {/* TOP BAR */}
-      <header className="flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:px-5 sm:py-3">
+      <header className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:px-5 sm:py-3">
         <div className="flex items-center gap-1 sm:gap-2">
           <button
             type="button"
@@ -392,7 +392,7 @@ export function MediaComposerModal({
 
       {/* CENTER PREVIEW STAGE */}
       <div
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2 py-2 sm:px-14"
+        className="relative z-0 flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2 py-2 sm:px-14"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -489,7 +489,7 @@ export function MediaComposerModal({
       </div>
 
       {/* DESKTOP CAPTION + THUMBNAIL STRIP */}
-      <div className="hidden shrink-0 flex-col gap-3 border-t border-white/8 bg-[#11171b] px-6 pb-4 pt-3 sm:flex">
+      <div className="relative z-50 hidden shrink-0 flex-col gap-3 border-t border-white/8 bg-[#11171b] px-6 pb-4 pt-3 sm:flex">
         {/* Caption bar */}
         <div className="relative mx-auto flex w-full max-w-2xl items-end gap-2 rounded-xl border border-white/10 bg-[#202c33] px-3.5 py-2 focus-within:border-emerald-500/70">
           <textarea
@@ -652,7 +652,7 @@ export function MediaComposerModal({
       </div>
 
       {/* MOBILE CAPTION + SEND BAR */}
-      <div className="relative flex shrink-0 flex-col gap-2 bg-gradient-to-t from-black via-black/95 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:hidden">
+      <div className="relative z-50 flex shrink-0 flex-col gap-2 bg-gradient-to-t from-black via-black/95 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:hidden">
         {items.length > 1 ? (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {items.map((item, idx) => {

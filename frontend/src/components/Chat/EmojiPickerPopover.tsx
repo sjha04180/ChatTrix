@@ -133,7 +133,7 @@ export function EmojiPickerPopover({
 
   return (
     <div
-      className="glass-modal w-72 overflow-hidden rounded-2xl border border-white/12 bg-[#232326] text-foreground shadow-2xl shadow-black/50"
+      className="glass-modal w-72 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-white/12 bg-[#232326] text-foreground shadow-2xl shadow-black/50"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">

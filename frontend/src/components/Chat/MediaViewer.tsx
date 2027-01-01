@@ -443,7 +443,7 @@ export function MediaViewer({
     >
       {/* DESKTOP TOP TOOLBAR */}
       <header
-        className="hidden shrink-0 items-center justify-between gap-3 border-b border-white/8 bg-[#14191d]/95 px-4 py-2.5 backdrop-blur-md sm:flex"
+        className="relative z-50 hidden shrink-0 items-center justify-between gap-3 border-b border-white/8 bg-[#14191d]/95 px-4 py-2.5 backdrop-blur-md sm:flex"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex min-w-0 items-center gap-3">
@@ -657,7 +657,7 @@ export function MediaViewer({
 
       {/* MOBILE TOP BAR */}
       <header
-        className="flex shrink-0 items-center justify-between gap-2 bg-black/80 px-2 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] backdrop-blur-sm sm:hidden"
+        className="relative z-50 flex shrink-0 items-center justify-between gap-2 bg-black/80 px-2 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] backdrop-blur-sm sm:hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -782,7 +782,7 @@ export function MediaViewer({
 
       {/* CENTER STAGE */}
       <div
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+        className="relative z-0 flex min-h-0 flex-1 items-center justify-center overflow-hidden"
         onWheel={handleWheel}
         onMouseDown={handleMouseDownPan}
         onMouseMove={handleMouseMovePan}
@@ -934,7 +934,7 @@ export function MediaViewer({
       {/* DESKTOP BOTTOM THUMBNAIL STRIP */}
       {mediaMessages.length > 0 ? (
         <div
-          className="hidden shrink-0 items-center justify-center gap-2 overflow-x-auto border-t border-white/8 bg-[#14191d]/95 px-4 py-3 backdrop-blur-md sm:flex"
+          className="relative z-30 hidden shrink-0 items-center justify-center gap-2 overflow-x-auto border-t border-white/8 bg-[#14191d]/95 px-4 py-3 backdrop-blur-md sm:flex"
           onClick={(e) => e.stopPropagation()}
         >
           {mediaMessages.map((item) => {
@@ -989,7 +989,7 @@ export function MediaViewer({
 
       {/* MOBILE BOTTOM REPLY + QUICK REACTION BAR */}
       <div
-        className="relative flex shrink-0 items-center gap-2 bg-black/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-sm sm:hidden"
+        className="relative z-50 flex shrink-0 items-center gap-2 bg-black/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-sm sm:hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {showEmojiPicker ? (
