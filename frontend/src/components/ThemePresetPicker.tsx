@@ -3,8 +3,18 @@ import { Check, Palette } from "lucide-react";
 import { applyThemePresetToDocument, useTheme } from "../context/theme";
 import { HERO_UI_THEME_PRESETS, type ThemePresetId } from "../data/herouiThemePresets";
 
-export function ThemePresetPicker() {
-  const modal = useOverlayState();
+export interface ThemePresetPickerProps {
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  hideTrigger?: boolean;
+}
+
+export function ThemePresetPicker({
+  isOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: ThemePresetPickerProps = {}) {
+  const modal = useOverlayState({ isOpen, onOpenChange });
   const { themePreset, setThemePreset } = useTheme();
 
   const handleSelect = (id: ThemePresetId): void => {
@@ -15,19 +25,21 @@ export function ThemePresetPicker() {
 
   return (
     <Modal.Root state={modal}>
-      <Modal.Trigger>
-        <Button
-          variant="ghost"
-          size="sm"
-          isIconOnly
-          className="text-foreground"
-          aria-label="Change accent theme"
-        >
-          <span title="Accent theme" className="inline-flex items-center justify-center">
-            <Palette className="size-5" aria-hidden />
-          </span>
-        </Button>
-      </Modal.Trigger>
+      {!hideTrigger ? (
+        <Modal.Trigger>
+          <Button
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            className="text-foreground"
+            aria-label="Change accent theme"
+          >
+            <span title="Accent theme" className="inline-flex items-center justify-center">
+              <Palette className="size-5" aria-hidden />
+            </span>
+          </Button>
+        </Modal.Trigger>
+      ) : null}
 
       <Modal.Backdrop variant="opaque" className="glass-modal-backdrop">
         <Modal.Container size="md" scroll="inside" placement="center">

@@ -99,14 +99,33 @@ export function MessageContextMenu({
   }, [onClose]);
 
   return (
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label="Message actions"
-      style={{ left: position.left, top: position.top }}
-      className="fixed z-50 flex flex-col gap-1.5 animate-[menu-pop_140ms_ease-out] motion-reduce:animate-none"
-      onContextMenu={(e) => e.preventDefault()}
-    >
+    <>
+      <div
+        aria-hidden
+        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }}
+        onTouchStart={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label="Message actions"
+        style={{ left: position.left, top: position.top }}
+        className="fixed z-50 flex max-w-[calc(100vw-24px)] select-none flex-col gap-1.5 animate-[menu-pop_140ms_ease-out] motion-reduce:animate-none"
+        onContextMenu={(e) => e.preventDefault()}
+      >
       {/* Quick-reaction bar */}
       {!isDeleted ? (
         <div className="glass-modal flex items-center gap-0.5 rounded-full border border-white/12 bg-[#232326]/95 px-2 py-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl">
@@ -242,7 +261,8 @@ export function MessageContextMenu({
           />
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -2,6 +2,7 @@ import { Avatar } from "@heroui/react";
 import { CheckIcon, ForwardIcon, LoaderIcon, SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getInitials } from "../../hooks/useSelectedConversation";
+import { useAuthStore } from "../../store/useAuthStore";
 import { useChatStore, type ChatMessage, type ChatUser } from "../../store/useChatStore";
 
 export interface ForwardMessageModalProps {
@@ -10,6 +11,7 @@ export interface ForwardMessageModalProps {
 }
 
 export function ForwardMessageModal({ messages, onClose }: ForwardMessageModalProps) {
+  const myUserId = useAuthStore((state) => state.authUser?._id);
   const users = useChatStore((state) => state.users);
   const conversations = useChatStore((state) => state.conversations);
   const forwardMessages = useChatStore((state) => state.forwardMessages);
@@ -18,15 +20,20 @@ export function ForwardMessageModal({ messages, onClose }: ForwardMessageModalPr
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isForwarding, setIsForwarding] = useState(false);
 
-  // Merge recent conversations first, followed by remaining users (deduped).
+  // Merge recent conversations first, followed by remaining users (deduped, excluding self).
   const recipients = useMemo<ChatUser[]>(() => {
     const map = new Map<string, ChatUser>();
-    for (const c of conversations) map.set(c._id, c);
+    const myId = myUserId ? String(myUserId) : null;
+    for (const c of conversations) {
+      if (myId && String(c._id) === myId) continue;
+      map.set(c._id, c);
+    }
     for (const u of users) {
+      if (myId && String(u._id) === myId) continue;
       if (!map.has(u._id)) map.set(u._id, u);
     }
     return [...map.values()];
-  }, [conversations, users]);
+  }, [myUserId, conversations, users]);
 
   const filteredRecipients = useMemo(() => {
     const normalized = query.trim().toLowerCase();

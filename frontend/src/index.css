@@ -207,6 +207,17 @@ html.glass-mode[data-theme="light"] .glass-modal {
   background-color: rgba(28, 28, 36, 0.78);
 }
 
+/* Prevent accidental text selection & native callout during mobile long-press,
+   while preserving normal mouse text selection on desktop. */
+@media (hover: none) and (pointer: coarse) {
+  .msg-bubble-touch,
+  .msg-bubble-touch * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glass-shell,
   .glass-sidebar,

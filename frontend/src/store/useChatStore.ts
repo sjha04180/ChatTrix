@@ -233,9 +233,29 @@ interface ChatState {
 }
 
 function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message || fallback;
+  if (axios.isAxiosError<{ message?: string } | string>(error)) {
+    const status = error.response?.status;
+    const data = error.response?.data;
+    const url = error.config?.url;
+
+    console.error("Chat API error:", { url, status, data, message: error.message });
+
+    if (data && typeof data === "object" && typeof data.message === "string" && data.message) {
+      return data.message;
+    }
+
+    if (status === 404) {
+      return `${fallback} (404 — backend needs redeploy)`;
+    }
+
+    if (typeof status === "number") {
+      return `${fallback} (HTTP ${status})`;
+    }
+
+    return `${fallback} (network error)`;
   }
+
+  console.error("Unexpected chat error:", error);
   return fallback;
 }
 

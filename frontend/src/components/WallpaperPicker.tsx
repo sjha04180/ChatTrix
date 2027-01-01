@@ -74,8 +74,18 @@ function WallpaperThumb({ wallpaper, selected, onSelect, onRemove }: WallpaperTh
   );
 }
 
-export function WallpaperPicker() {
-  const modal = useOverlayState();
+export interface WallpaperPickerProps {
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  hideTrigger?: boolean;
+}
+
+export function WallpaperPicker({
+  isOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: WallpaperPickerProps = {}) {
+  const modal = useOverlayState({ isOpen, onOpenChange });
   const {
     wallpaperId,
     setWallpaperId,
@@ -139,19 +149,21 @@ export function WallpaperPicker() {
 
   return (
     <Modal.Root state={modal}>
-      <Modal.Trigger>
-        <Button
-          variant="ghost"
-          size="sm"
-          isIconOnly
-          className="text-foreground"
-          aria-label="Change backdrop"
-        >
-          <span title="Backdrop settings" className="inline-flex items-center justify-center">
-            <ImageIcon className="size-5" aria-hidden />
-          </span>
-        </Button>
-      </Modal.Trigger>
+      {!hideTrigger ? (
+        <Modal.Trigger>
+          <Button
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            className="text-foreground"
+            aria-label="Change backdrop"
+          >
+            <span title="Backdrop settings" className="inline-flex items-center justify-center">
+              <ImageIcon className="size-5" aria-hidden />
+            </span>
+          </Button>
+        </Modal.Trigger>
+      ) : null}
 
       <Modal.Backdrop variant="opaque" className="glass-modal-backdrop">
         <Modal.Container size="lg" scroll="inside" placement="center">

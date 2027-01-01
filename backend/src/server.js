@@ -41,7 +41,7 @@ app.get("/", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.status(200).json({ ok: true });
+  res.status(200).json({ ok: true, apiVersion: 2 });
 });
 
 app.use("/api/auth", authRoutes);

@@ -21,7 +21,7 @@ import {
   VideoIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelectedConversation } from "../../hooks/useSelectedConversation";
 import { withTransform } from "../../lib/imagekit";
 import { formatReceiptTime } from "../../lib/util";
@@ -80,6 +80,12 @@ export function ContactInfoPanel({ onJumpToMessage }: ContactInfoPanelProps) {
   const [reportReason, setReportReason] = useState<string>(REPORT_REASONS[0]);
   const [reportNote, setReportNote] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset scroll to the top whenever the panel opens or switches view/contact so the avatar is never clipped.
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [activeConversationId, view]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -178,12 +184,12 @@ export function ContactInfoPanel({ onJumpToMessage }: ContactInfoPanelProps) {
       </header>
 
       {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto overscroll-contain">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto overscroll-contain">
         {view === "main" ? (
           <div className="divide-y divide-border/70">
             {/* SECTION 2: Contact Profile */}
-            <section className="flex flex-col items-center px-6 py-6 text-center">
-              <div className="relative mb-3">
+            <section className="flex shrink-0 flex-col items-center px-6 pb-6 pt-7 text-center">
+              <div className="relative mb-3 shrink-0">
                 <Avatar className="size-24 ring-2 ring-white/10">
                   <Avatar.Image alt={peer.name} src={peer.avatarUrl} />
                   <Avatar.Fallback className="text-2xl font-semibold">
@@ -536,7 +542,7 @@ export function ContactInfoPanel({ onJumpToMessage }: ContactInfoPanelProps) {
                 <StarIcon className="size-7 opacity-50" aria-hidden />
                 <p>No starred messages in this chat.</p>
                 <p className="text-[11px] opacity-75">
-                  Right-click a message and choose Star to save it here.
+                  Right-click (or press and hold) a message and choose Star to save it here.
                 </p>
               </div>
             ) : (

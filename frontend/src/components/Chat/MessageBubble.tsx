@@ -15,7 +15,13 @@ import { MessageVideo } from "./MessageVideo";
 
 // Compress + size images for the bubble (q-auto works for images; f-auto picks WebP/AVIF).
 const IMAGE_TRANSFORM = "q-auto,w-640,f-auto";
-const LONG_PRESS_MS = 500;
+const LONG_PRESS_MS = 420;
+
+function clearActiveTextSelection() {
+  if (typeof window !== "undefined") {
+    window.getSelection()?.removeAllRanges();
+  }
+}
 
 interface GroupedReaction {
   emoji: string;
@@ -50,6 +56,9 @@ export function MessageBubble({
   const isOwnMessage = message.role === "me";
   const longPressTimerRef = useRef<number | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const isTouchingRef = useRef(false);
+  const didOpenContextMenuRef = useRef(false);
+  const suppressClickRef = useRef(false);
   const [openReactionEmoji, setOpenReactionEmoji] = useState<string | null>(null);
   const reactionPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -100,25 +109,58 @@ export function MessageBubble({
   useEffect(() => clearLongPress, []);
 
   const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
     if (selectionMode) {
-      event.preventDefault();
       onToggleSelect(message.id);
       return;
     }
-    event.preventDefault();
+    // Avoid double-opening when Android Chrome fires contextmenu alongside our long-press timer.
+    if (isTouchingRef.current) {
+      clearActiveTextSelection();
+      if (didOpenContextMenuRef.current) return;
+      didOpenContextMenuRef.current = true;
+      suppressClickRef.current = true;
+      clearLongPress();
+      navigator.vibrate?.(12);
+    }
     onOpenContextMenu(message, { x: event.clientX, y: event.clientY });
   };
 
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    isTouchingRef.current = true;
+    didOpenContextMenuRef.current = false;
     if (selectionMode) return;
     const touch = event.touches[0];
     if (!touch) return;
-    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
     clearLongPress();
+    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+    const anchor = { x: touch.clientX, y: touch.clientY };
     longPressTimerRef.current = window.setTimeout(() => {
-      onOpenContextMenu(message, { x: touch.clientX, y: touch.clientY });
       longPressTimerRef.current = null;
+      if (didOpenContextMenuRef.current) return;
+      didOpenContextMenuRef.current = true;
+      suppressClickRef.current = true;
+      clearActiveTextSelection();
+      navigator.vibrate?.(12);
+      onOpenContextMenu(message, anchor);
     }, LONG_PRESS_MS);
+  };
+
+  const handleTouchEndOrCancel = () => {
+    isTouchingRef.current = false;
+    clearLongPress();
+    if (didOpenContextMenuRef.current) {
+      clearActiveTextSelection();
+    }
+    didOpenContextMenuRef.current = false;
+  };
+
+  const handleClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }
   };
 
   const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
@@ -171,10 +213,11 @@ export function MessageBubble({
           onContextMenu={handleContextMenu}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
-          onTouchEnd={clearLongPress}
-          onTouchCancel={clearLongPress}
+          onTouchEnd={handleTouchEndOrCancel}
+          onTouchCancel={handleTouchEndOrCancel}
+          onClickCapture={handleClickCapture}
           className={[
-            "relative max-w-[min(90%,28rem)] rounded-2xl px-3 py-2 text-[15px] leading-snug sm:max-w-[min(75%,28rem)] sm:px-3.5",
+            "msg-bubble-touch relative max-w-[min(90%,28rem)] rounded-2xl px-3 py-2 text-[15px] leading-snug sm:max-w-[min(75%,28rem)] sm:px-3.5",
             isOwnMessage
               ? "rounded-br-md bg-accent text-accent-foreground"
               : "msg-bubble-incoming rounded-bl-md bg-surface",
@@ -235,6 +278,7 @@ export function MessageBubble({
                 <img
                   src={withTransform(message.imageUrl, IMAGE_TRANSFORM)}
                   alt=""
+                  draggable={false}
                   className="mb-1.5 max-h-40 max-w-full rounded-lg object-cover sm:max-h-52 sm:rounded-xl"
                 />
               ) : null}
