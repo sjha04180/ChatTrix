@@ -1,10 +1,9 @@
 import { APP_NAME } from "../AppLogo";
 import { AuthHeroPattern } from "./AuthHeroPattern";
-import { GargantuaModel } from "./GargantuaModel";
 
 const heroPanelClassName = [
   "glass-auth-hero relative flex min-h-[min(320px,42vh)] shrink-0 flex-col overflow-hidden",
-  "bg-black",
+  "bg-[#020611]",
   "md:w-[44%] md:max-w-xl md:border-r md:border-white/10",
   "lg:w-[42%] lg:max-w-none",
 ].join(" ");
@@ -14,10 +13,10 @@ export function AuthHeroPanel() {
     <section className={heroPanelClassName}>
       <AuthHeroPattern />
 
-      {/* Soft cosmic glow behind Gargantua */}
+      {/* Subtle electric-blue cosmic glow behind the globe */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_58%_at_50%_54%,rgba(255,196,140,0.14),rgba(56,120,255,0.1)_42%,transparent_76%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_54%,rgba(14,165,233,0.18),rgba(37,99,235,0.08)_44%,transparent_72%)]"
       />
 
       <div className="relative z-1 flex flex-1 flex-col px-6 pb-6 pt-8 md:px-8 md:pb-8 md:pt-10">
@@ -33,13 +32,21 @@ export function AuthHeroPanel() {
           </p>
         </div>
 
-        <div className="relative flex flex-1 items-center justify-center py-4">
-          <div className="relative flex w-full items-center justify-center">
+        <div className="relative flex flex-1 items-center justify-center py-6 md:py-4">
+          <div className="relative w-[min(92%,21rem)] animate-[auth-float-y_6s_ease-in-out_infinite] motion-reduce:animate-none sm:w-[min(88%,23rem)] md:w-[min(92%,25rem)]">
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-4 rounded-full bg-[radial-gradient(ellipse_70%_45%_at_50%_50%,rgba(255,205,155,0.16),rgba(48,118,255,0.12)_50%,transparent_75%)] blur-2xl animate-[gargantua-glow_8s_ease-in-out_infinite] motion-reduce:animate-none"
+              className="pointer-events-none absolute inset-4 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28),rgba(37,99,235,0.14)_52%,transparent_76%)] blur-2xl"
             />
-            <GargantuaModel src="/gargantua.glb" />
+            <img
+              src="/globe.png"
+              alt="Connected glowing globe representing global real-time messaging"
+              width={1024}
+              height={1024}
+              className="relative aspect-square w-full object-contain object-center select-none drop-shadow-[0_12px_40px_rgba(14,165,233,0.22)]"
+              draggable={false}
+              decoding="async"
+            />
           </div>
         </div>
 

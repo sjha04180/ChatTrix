@@ -55,26 +55,6 @@
   }
 }
 
-@keyframes gargantua-drift {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-8px) scale(1.018);
-  }
-}
-
-@keyframes gargantua-glow {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @keyframes menu-pop {
   from {
     opacity: 0;
